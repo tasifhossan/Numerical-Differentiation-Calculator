@@ -3,15 +3,16 @@
 import { useState } from 'react';
 import ResultsTable from './ResultsTable';
 import ErrorPlot from './ErrorPlot';
+import PerformancePanel from './PerformancePanel';
 
 /**
- * Tabbed container switching between the numerical Results table and the
- * log-log Error convergence plot.
+ * Tabbed container switching between the numerical Results table,
+ * log-log Error convergence plot, and Method Performance statistics.
  * @returns {import('react').JSX.Element}
  */
 export default function ResultsTabs() {
   const [activeTab, setActiveTab] = useState(
-    /** @type {'results' | 'error'} */ ('results')
+    /** @type {'results' | 'error' | 'performance'} */ ('results')
   );
 
   return (
@@ -22,7 +23,7 @@ export default function ResultsTabs() {
       <div
         role="tablist"
         aria-label="Analysis views"
-        className="mb-4 flex items-center gap-1 border-b border-border-subtle pb-2"
+        className="mb-4 flex flex-wrap items-center gap-1 border-b border-border-subtle pb-2"
       >
         <button
           type="button"
@@ -31,7 +32,7 @@ export default function ResultsTabs() {
           aria-selected={activeTab === 'results'}
           aria-controls="panel-results"
           onClick={() => setActiveTab('results')}
-          className={`rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-accent ${
+          className={`rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
             activeTab === 'results'
               ? 'bg-accent/15 text-accent'
               : 'text-secondary hover:bg-elevated hover:text-primary'
@@ -47,7 +48,7 @@ export default function ResultsTabs() {
           aria-selected={activeTab === 'error'}
           aria-controls="panel-error"
           onClick={() => setActiveTab('error')}
-          className={`rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-accent ${
+          className={`rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
             activeTab === 'error'
               ? 'bg-accent/15 text-accent'
               : 'text-secondary hover:bg-elevated hover:text-primary'
@@ -55,15 +56,43 @@ export default function ResultsTabs() {
         >
           Error plot
         </button>
+
+        <button
+          type="button"
+          role="tab"
+          id="tab-performance"
+          aria-selected={activeTab === 'performance'}
+          aria-controls="panel-performance"
+          onClick={() => setActiveTab('performance')}
+          className={`rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+            activeTab === 'performance'
+              ? 'bg-accent/15 text-accent'
+              : 'text-secondary hover:bg-elevated hover:text-primary'
+          }`}
+        >
+          Performance
+        </button>
       </div>
 
-      {activeTab === 'results' ? (
+      {activeTab === 'results' && (
         <div id="panel-results" role="tabpanel" aria-labelledby="tab-results">
           <ResultsTable />
         </div>
-      ) : (
+      )}
+
+      {activeTab === 'error' && (
         <div id="panel-error" role="tabpanel" aria-labelledby="tab-error">
           <ErrorPlot />
+        </div>
+      )}
+
+      {activeTab === 'performance' && (
+        <div
+          id="panel-performance"
+          role="tabpanel"
+          aria-labelledby="tab-performance"
+        >
+          <PerformancePanel />
         </div>
       )}
     </section>

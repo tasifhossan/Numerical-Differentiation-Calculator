@@ -1,9 +1,15 @@
 import ExamplesCatalog from '@/components/examples/ExamplesCatalog';
+import DatasetsSection from '@/components/examples/DatasetsSection';
 
 /**
- * Examples and Practical Applications page.
+ * Examples, Practical Applications, and Datasets page.
  * @returns {import('react').JSX.Element}
  */
 export default function ExamplesPage() {
-  return <ExamplesCatalog />;
+  return (
+    <div className="space-y-10">
+      <ExamplesCatalog />
+      <DatasetsSection />
+    </div>
+  );
 }

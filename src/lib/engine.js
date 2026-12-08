@@ -10,6 +10,11 @@ import {
   analyzeError as numericalAnalyzeError,
   recommendH as numericalRecommendH,
 } from './numerical/analyzeError.js';
+import { computeTabulated as numericalComputeTabulated } from './numerical/tabulated.js';
+import {
+  benchmarkMethods as numericalBenchmarkMethods,
+  summarizeMethodPerformance as numericalSummarizePerformance,
+} from './numerical/performance.js';
 import { evaluateReal, parseAndValidate } from './numerical/parser.js';
 
 /** @typedef {import('./contracts').MethodId} MethodId */
@@ -88,4 +93,36 @@ export function analyzeError(fnString, x, method) {
  */
 export function recommendH(fnString, x, method) {
   return numericalRecommendH(fnString, x, method);
+}
+
+/**
+ * Estimate derivatives from tabulated (x, y) data at `targetIndex`.
+ * @param {Array<{ x: number, y: number }>} points
+ * @param {number} targetIndex
+ * @param {Array<'forward' | 'backward' | 'central'>} [methods]
+ * @param {{ exact?: number | null }} [options]
+ */
+export function differentiateTabulated(points, targetIndex, methods, options) {
+  return numericalComputeTabulated(points, targetIndex, methods, options);
+}
+
+/**
+ * Summarize performance statistics per method at (fn, x0, h).
+ * @param {string} fn
+ * @param {number} x0
+ * @param {number} h
+ * @param {MethodId[]} methods
+ * @param {object} [options]
+ */
+export function summarizeMethodPerformance(fn, x0, h, methods, options) {
+  return numericalSummarizePerformance(fn, x0, h, methods, options);
+}
+
+/**
+ * Benchmark methods across valid examples from src/data/examples.js.
+ * @param {Array<{ id: string, title: string, expression: string, x: number, h: number, expectedStatus: string }>} examples
+ * @param {{ referenceH?: number, methods?: MethodId[] }} [options]
+ */
+export function benchmarkMethods(examples, options) {
+  return numericalBenchmarkMethods(examples, options);
 }

@@ -44,6 +44,9 @@ The forward slope is +1 and backward slope is -1. The central quotient is 0, but
 - `1/0` is undefined.
 The application should return a clear validation error/status, not a misleading finite derivative.
 
+## Observed convergence order estimation
+To estimate the empirical convergence order $p_{\text{obs}}$ from an error series $\{ (h_k, E(h_k)) \}$, a linear least-squares fit is performed in log-log space ($\log_{10} E$ vs. $\log_{10} h$) **only over the truncation-dominated region** where theoretical truncation error clearly exceeds floating-point round-off ($\text{truncation}(h) > 10 \cdot \text{roundoff}(h)$ and $h \ge c \cdot h^*_{\text{theory}}$). Excluding the round-off-dominated left branch prevents machine-precision cancellation noise from corrupting the slope estimate.
+
 ## Divided-difference reference note
 For nodes x0, x1, x2, the Newton quadratic is:
 

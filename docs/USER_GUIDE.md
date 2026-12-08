@@ -64,14 +64,34 @@ All five methods estimate the first derivative $f'(x_0)$:
 - **Log-log convergence plot:** Plots absolute error vs. step size $h$ (from $10^{-1}$ down to $10^{-14}$), along with $O(h)$ and $O(h^2)$ reference slopes and the **Recommended $h^*$** marker where error is minimized before floating-point round-off dominates.
 - **Exports:** Download **PNG**, **SVG**, **CSV** (`error-series.csv`), or **JSON** (`error-series.json`).
 
+### Method performance statistics (Performance tab)
+- **Per-method summary:** Summarizes each selected method's expected vs. observed convergence order (fitted over the truncation-dominated region), minimum achievable error and the $h^*$ where it occurs, error at the current $h$, and a stable ranking (`#1`, `#2`, ...). Unavailable metrics show `n/a` with a tooltip reason.
+- **Current-error bar chart:** Compares $|E(h)|$ across selected methods on a log scale.
+- **Cross-example benchmark:** Click **Benchmark across examples** to run the five methods lazily across valid examples from `src/data/examples.js` (skipping `not-differentiable` and `invalid-domain` cases) and view win counts, median error, and mean order deviation.
+- **Exports:** Download **CSV** (`performance-summary.csv`) or **JSON** (`performance-summary.json`).
+
 ### Navigation, theme, and sharing
-- **Pages:** **Calculator** (`/`), **Tutorial** (`/tutorial` — interactive walkthrough with live embedded plots for each method), and **Examples** (`/examples` — currently a placeholder route).
+- **Pages:** **Calculator** (`/`), **Tutorial** (`/tutorial` — interactive walkthrough with live embedded plots for each method), and **Examples** (`/examples` — verified examples catalog, practical applications, and tabulated datasets).
 - **Theme:** Light/dark mode toggle in the header.
 - **Permalinks:** **Copy link** syncs `fn`, `x`, `h`, and `methods` to the URL query string.
 
 ---
 
-## 5. Troubleshooting
+## 5. Datasets mode
+
+The **Datasets & Tabulated Differentiation** section on `/examples` estimates derivatives directly from discrete `(x, y)` tables (such as `DS-01` through `DS-05` in `src/data/datasets.js` and `public/datasets/*.csv`):
+
+1. **Select a dataset:** Choose from uniform or unequally spaced synthetic fixtures, or click **Download CSV** to inspect the raw CSV file.
+2. **Pick a row:** Click any row in the **Tabulated Points** table to set the evaluation node `x_i`.
+3. **Inspect spacing & estimates:**
+   - **Forward** uses `(y_{i+1} - y_i) / h_+` (unavailable at the last row).
+   - **Backward** uses `(y_i - y_{i-1}) / h_-` (unavailable at the first row).
+   - **Central** uses the 3-point non-uniform Lagrange derivative across `(h_-, h_+)` so irregularly spaced quadratic data remains exact (unavailable at boundary rows).
+4. **Reference values:** Where a dataset includes a known analytical derivative, absolute and relative errors are shown. For noisy data (`DS-03`), the underlying clean `sin(x)` derivative is noted separately as a reference rather than an exact derivative of the noisy table.
+
+---
+
+## 6. Troubleshooting
 
 | Problem | Actual error message / symptom | What to do |
 | :--- | :--- | :--- |
