@@ -243,6 +243,7 @@ export default function AnimationControls({
           max={4}
           step={0.25}
           value={speed}
+          aria-valuetext={`${speed}x`}
           onChange={(e) => setSpeed(Number(e.target.value))}
           className="w-24 cursor-pointer accent-[var(--accent-primary)]"
         />

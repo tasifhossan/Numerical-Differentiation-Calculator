@@ -217,6 +217,7 @@ export default function InputPanel() {
         <input
           type="range"
           aria-label="Step size h on logarithmic scale"
+          aria-valuetext={formatH(activeH)}
           min={MIN_LOG_H}
           max={MAX_LOG_H}
           step={0.01}

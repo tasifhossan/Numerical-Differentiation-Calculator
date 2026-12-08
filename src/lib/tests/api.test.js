@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { GET, POST, PUT } from '../../app/api/differentiate/route.js';
+import { resetRateLimitBuckets } from '../../lib/rateLimit.js';
+
+afterEach(() => {
+  resetRateLimitBuckets();
+});
 
 /**
  * Helper to construct a Request with JSON body.
@@ -76,5 +81,40 @@ describe('/api/differentiate route handler', () => {
   it('returns 405 for unsupported HTTP verbs like PUT', async () => {
     const res = await PUT();
     expect(res.status).toBe(405);
+  });
+
+  it('enforces best-effort per-IP rate limit (429 with Retry-After after 60 requests)', async () => {
+    const body = JSON.stringify({
+      fn: 'x^2',
+      x0: 1,
+      h: 0.1,
+      methods: ['forward'],
+    });
+    for (let i = 0; i < 60; i += 1) {
+      const okRes = await POST(
+        new Request('http://localhost/api/differentiate', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-forwarded-for': '203.0.113.42',
+          },
+          body,
+        })
+      );
+      expect(okRes.status).toBe(200);
+    }
+
+    const limitedRes = await POST(
+      new Request('http://localhost/api/differentiate', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-forwarded-for': '203.0.113.42',
+        },
+        body,
+      })
+    );
+    expect(limitedRes.status).toBe(429);
+    expect(Number(limitedRes.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1);
   });
 });

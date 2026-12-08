@@ -12,6 +12,7 @@ import {
   listRegisteredMethods,
   validateExpression,
 } from '../../../lib/engine';
+import { checkRateLimit } from '../../../lib/rateLimit';
 
 const MAX_BODY_BYTES = 16 * 1024; // 16 KB
 const MAX_EXPR_LENGTH = 500;
@@ -71,6 +72,17 @@ export async function GET() {
  * @param {Request} request
  */
 export async function POST(request) {
+  const rate = checkRateLimit(request);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please try again later.' },
+      {
+        status: 429,
+        headers: { 'Retry-After': String(rate.retryAfterSec ?? 60) },
+      }
+    );
+  }
+
   let rawText;
   try {
     rawText = await request.text();
