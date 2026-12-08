@@ -5,7 +5,9 @@ import PlotlyChart from '@/components/PlotlyChart';
 import { datasets } from '@/data/datasets';
 import { METHOD_MAP } from '@/lib/contracts';
 import { differentiateTabulated } from '@/lib/engine';
+import { estimateYBounds, placeDirectLineLabels } from '@/lib/plotLabels';
 import { getMethodColor, getThemeTokens, METHOD_STYLES } from '@/lib/theme';
+import { HEADING_CLASSES } from '@/lib/typography';
 
 /**
  * Map each dataset key in src/data/datasets.js to its public/datasets/ CSV path.
@@ -53,8 +55,14 @@ function getServerThemeSnapshot() {
  * @returns {{ exact: number | null, isCleanSignalRef: boolean }}
  */
 function getReferenceAtPoint(ds, xVal) {
-  if (ds.exactDerivativeAt && typeof ds.exactDerivativeAt[String(xVal)] === 'number') {
-    return { exact: ds.exactDerivativeAt[String(xVal)], isCleanSignalRef: false };
+  if (
+    ds.exactDerivativeAt &&
+    typeof ds.exactDerivativeAt[String(xVal)] === 'number'
+  ) {
+    return {
+      exact: ds.exactDerivativeAt[String(xVal)],
+      isCleanSignalRef: false,
+    };
   }
   if (
     typeof ds.expectedDerivative === 'number' &&
@@ -66,7 +74,10 @@ function getReferenceAtPoint(ds, xVal) {
     typeof ds.underlyingCleanSignalDerivative === 'number' &&
     ds.recommendedEvaluation === xVal
   ) {
-    return { exact: ds.underlyingCleanSignalDerivative, isCleanSignalRef: true };
+    return {
+      exact: ds.underlyingCleanSignalDerivative,
+      isCleanSignalRef: true,
+    };
   }
   return { exact: null, isCleanSignalRef: false };
 }
@@ -148,7 +159,7 @@ export default function DatasetsSection() {
         y: [selectedPoint.y],
         marker: {
           color: tokens.accentPrimary,
-          size: 12,
+          size: 11,
           line: { width: 2, color: tokens.bgSurface },
         },
         hovertemplate: 'Selected: x = %{x}, y = %{y}<extra></extra>',
@@ -159,8 +170,11 @@ export default function DatasetsSection() {
     const xMax = pts[pts.length - 1]?.x ?? 1;
     const span = Math.max(0.5, (xMax - xMin) * 0.3);
 
-    for (const res of tabulated.results) {
-      if (res.error || !Number.isFinite(res.value)) continue;
+    /** @type {import('@/lib/plotLabels').LineLabelCandidate[]} */
+    const labelCandidates = [];
+
+    tabulated.results.forEach((res, idx) => {
+      if (res.error || !Number.isFinite(res.value)) return;
       const meta = METHOD_MAP[res.method];
       const style = METHOD_STYLES[res.method];
       const color = getMethodColor(res.method, theme);
@@ -190,32 +204,57 @@ export default function DatasetsSection() {
         },
         hovertemplate: `${meta.shortName} slope = ${fmtVal(res.value)}<extra></extra>`,
       });
-    }
 
-    const xTitle = ds.units?.x ? `x (${ds.units.x})` : 'x';
-    const yTitle = ds.units?.y ? `y (${ds.units.y})` : 'y';
+      labelCandidates.push({
+        x0: selectedPoint.x,
+        y0: selectedPoint.y,
+        slope: res.value,
+        text: meta.shortName.toLowerCase(),
+        color,
+        halfSpan: span,
+        index: idx,
+      });
+    });
+
+    const [yMin, yMax] = estimateYBounds(pts.map((p) => p.y));
+    const annotations = placeDirectLineLabels(labelCandidates, {
+      xMin: xMin - 0.15 * span,
+      xMax: xMax + 0.15 * span,
+      yMin,
+      yMax,
+    });
+
+    const xTitle = ds.units?.x ? `<i>x</i> (${ds.units.x})` : '<i>x</i>';
+    const yTitle = ds.units?.y ? `<i>y</i> (${ds.units.y})` : '<i>y</i>';
 
     return {
       traces: list,
       layout: {
         autosize: true,
         height: 300,
-        margin: { l: 54, r: 18, t: 18, b: 46 },
+        margin: { l: 56, r: 20, t: 20, b: 48 },
         paper_bgcolor: tokens.plotBg,
         plot_bgcolor: tokens.plotBg,
-        font: { color: tokens.textSecondary, size: 12 },
+        font: {
+          family: 'IBM Plex Sans, system-ui, sans-serif',
+          color: tokens.textSecondary,
+          size: 12,
+        },
         xaxis: {
           title: { text: xTitle },
           gridcolor: tokens.plotGrid,
           zerolinecolor: tokens.plotZero,
           linecolor: tokens.plotAxis,
+          tickfont: { size: 11 },
         },
         yaxis: {
           title: { text: yTitle },
           gridcolor: tokens.plotGrid,
           zerolinecolor: tokens.plotZero,
           linecolor: tokens.plotAxis,
+          tickfont: { size: 11 },
         },
+        annotations,
         legend: { orientation: 'h', y: -0.26, x: 0 },
         hovermode: 'closest',
       },
@@ -225,35 +264,34 @@ export default function DatasetsSection() {
   const derivUnit = ds.units?.derivative ? ` ${ds.units.derivative}` : '';
 
   return (
-    <section aria-labelledby="datasets-section-heading" className="space-y-5">
+    <section
+      aria-labelledby="datasets-section-heading"
+      className="space-y-6 border-t border-border-subtle pt-8"
+    >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2
-            id="datasets-section-heading"
-            className="text-xl font-bold tracking-tight text-primary"
-          >
+          <h2 id="datasets-section-heading" className={HEADING_CLASSES.section}>
             Datasets &amp; Tabulated Differentiation
           </h2>
-          <p className="mt-1 text-sm text-secondary">
+          <p className="prose-measure mt-1 text-sm text-secondary">
             Select a dataset and click any row to estimate derivatives directly
-            from tabulated <span className="font-mono">(x, y)</span> points,
-            including non-uniform spacing.
+            from tabulated (x, y) points, including non-uniform spacing.
           </p>
         </div>
 
         <p
           role="note"
-          className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-800 dark:text-amber-200"
+          className="border-l-2 border-amber-600 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-800 dark:text-amber-200"
         >
           These datasets are synthetic fixtures, not measured experimental data.
         </p>
       </div>
 
-      {/* Dataset Selector Cards */}
+      {/* Ruled Dataset Selector List */}
       <div
         role="group"
         aria-label="Select a dataset"
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5"
+        className="divide-y divide-border-subtle border-t border-b border-border-strong bg-surface"
       >
         {DATASET_ITEMS.map(({ key, csvPath }) => {
           const item = /** @type {Record<string, any>} */ (datasets[key]);
@@ -261,73 +299,69 @@ export default function DatasetsSection() {
           return (
             <div
               key={key}
-              className={`flex flex-col justify-between rounded-xl border p-3.5 transition-colors ${
+              className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors ${
                 active
-                  ? 'border-accent bg-accent/10'
-                  : 'border-border-subtle bg-surface hover:bg-elevated/60'
+                  ? 'border-l-4 border-l-accent bg-accent/6'
+                  : 'hover:bg-elevated/40'
               }`}
             >
               <button
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleSelectDataset(key)}
-                className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+                className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-semibold text-accent">
-                    {item.id}
-                  </span>
-                  <span className="rounded bg-elevated px-1.5 py-0.5 text-[10px] font-medium text-muted">
-                    {item.spacing}
-                  </span>
-                </div>
-                <div className="mt-1 text-sm font-semibold text-primary">
+                <span className="font-mono text-xs font-medium text-accent">
+                  {item.id}
+                </span>
+                <span className="font-serif text-base font-medium text-primary">
                   {item.title}
-                </div>
-                <p className="mt-1 text-[11px] leading-snug text-secondary">
+                </span>
+                <span className="text-xs text-muted">{item.spacing}</span>
+                <span className="text-xs tabular-nums text-muted">
+                  {item.points.length} pts
+                </span>
+                <span className="w-full text-xs text-secondary sm:w-auto">
                   {item.notes}
-                </p>
+                </span>
               </button>
 
-              <div className="mt-3 flex items-center justify-between border-t border-border-subtle pt-2 text-[11px]">
-                <span className="text-muted">{item.points.length} pts</span>
-                <a
-                  href={csvPath}
-                  download
-                  className="font-medium text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
-                >
-                  Download CSV
-                </a>
-              </div>
+              <a
+                href={csvPath}
+                download
+                className="shrink-0 rounded border border-border-strong bg-surface px-2.5 py-1 text-xs font-medium text-primary hover:bg-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                Download CSV
+              </a>
             </div>
           );
         })}
       </div>
 
       {/* Responsive Workspace: 1 col mobile, side-by-side on lg+ */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[340px_1fr] lg:items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_1fr] lg:items-start">
         {/* Left: Clickable Data Table */}
-        <div className="rounded-xl border border-border-subtle bg-surface p-4 shadow-sm space-y-3">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-primary">
-              Tabulated Points ({ds.id})
+            <h3 className={HEADING_CLASSES.subsection}>
+              Tabulated points ({ds.id})
             </h3>
             {ds.units && (
-              <span className="text-[11px] text-muted">
-                {ds.units.x} / {ds.units.y}
+              <span className="text-xs text-muted">
+                {ds.units.x}, {ds.units.y}
               </span>
             )}
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-border-subtle">
-            <table className="w-full border-collapse text-left text-xs">
+          <div className="overflow-x-auto border-t border-b border-border-strong bg-surface">
+            <table className="w-full border-collapse text-left text-xs tabular-nums">
               <thead>
-                <tr className="border-b border-border-subtle bg-elevated/80 text-muted">
-                  <th className="px-2.5 py-2 font-semibold">Row</th>
-                  <th className="px-2.5 py-2 font-semibold">
+                <tr className="border-b border-border-strong font-medium text-muted">
+                  <th className="px-2.5 py-2">Row</th>
+                  <th className="px-2.5 py-2">
                     x{ds.units?.x ? ` (${ds.units.x})` : ''}
                   </th>
-                  <th className="px-2.5 py-2 font-semibold">
+                  <th className="px-2.5 py-2">
                     y{ds.units?.y ? ` (${ds.units.y})` : ''}
                   </th>
                 </tr>
@@ -340,11 +374,11 @@ export default function DatasetsSection() {
                       key={`${pt.x}-${idx}`}
                       className={
                         isSelected
-                          ? 'bg-accent/15 font-semibold'
-                          : 'hover:bg-elevated/50'
+                          ? 'bg-accent/10 font-medium'
+                          : 'hover:bg-elevated/40'
                       }
                     >
-                      <td className="px-2.5 py-1.5 font-mono">
+                      <td className="px-2.5 py-1.5">
                         <button
                           type="button"
                           onClick={() => setTargetIndex(idx)}
@@ -354,7 +388,7 @@ export default function DatasetsSection() {
                           #{idx}
                         </button>
                       </td>
-                      <td className="px-2.5 py-1.5 font-mono text-primary">
+                      <td className="px-2.5 py-1.5 text-primary">
                         <button
                           type="button"
                           onClick={() => setTargetIndex(idx)}
@@ -364,7 +398,7 @@ export default function DatasetsSection() {
                           {pt.x}
                         </button>
                       </td>
-                      <td className="px-2.5 py-1.5 font-mono text-secondary">
+                      <td className="px-2.5 py-1.5 text-secondary">
                         <button
                           type="button"
                           onClick={() => setTargetIndex(idx)}
@@ -382,7 +416,7 @@ export default function DatasetsSection() {
           </div>
 
           {refInfo.exact !== null && (
-            <p className="rounded-lg border border-border-subtle bg-elevated/60 px-3 py-2 text-xs text-secondary">
+            <p className="border-l-2 border-border-strong bg-elevated/40 px-3 py-2 text-xs text-secondary tabular-nums">
               {refInfo.isCleanSignalRef ? (
                 <>
                   <strong className="text-primary">Clean-signal reference:</strong>{' '}
@@ -392,10 +426,8 @@ export default function DatasetsSection() {
               ) : (
                 <>
                   <strong className="text-primary">Reference derivative:</strong>{' '}
-                  <span className="font-mono">
-                    {refInfo.exact}
-                    {derivUnit}
-                  </span>
+                  {refInfo.exact}
+                  {derivUnit}
                 </>
               )}
             </p>
@@ -404,7 +436,11 @@ export default function DatasetsSection() {
 
         {/* Right: Plot + Tabulated Results Table */}
         <div className="space-y-5">
-          <div className="rounded-xl border border-border-subtle bg-surface p-4 shadow-sm">
+          <div
+            role="region"
+            aria-label={`Dataset plot for ${ds.title}`}
+            className="overflow-hidden border border-border-strong bg-surface"
+          >
             <PlotlyChart
               data={traces}
               layout={layout}
@@ -418,20 +454,20 @@ export default function DatasetsSection() {
             />
           </div>
 
-          <div className="rounded-xl border border-border-subtle bg-surface p-4 shadow-sm space-y-3">
-            <h3 className="text-sm font-semibold text-primary">
-              Derivative Estimates at Row #{safeIndex} (x = {selectedPoint.x})
+          <div className="space-y-2.5">
+            <h3 className={HEADING_CLASSES.subsection}>
+              Derivative estimates at row #{safeIndex} (x = {selectedPoint.x})
             </h3>
 
-            <div className="overflow-x-auto rounded-lg border border-border-subtle">
-              <table className="w-full border-collapse text-left text-xs">
+            <div className="overflow-x-auto border-t border-b border-border-strong bg-surface">
+              <table className="w-full border-collapse text-left text-xs tabular-nums">
                 <thead>
-                  <tr className="border-b border-border-subtle bg-elevated/80 uppercase tracking-wider text-muted">
+                  <tr className="border-b border-border-strong font-medium text-muted">
                     <th className="px-3 py-2">Method</th>
-                    <th className="px-3 py-2">Spacing Used</th>
+                    <th className="px-3 py-2">Spacing used</th>
                     <th className="px-3 py-2 text-right">Estimate</th>
-                    <th className="px-3 py-2 text-right">Abs. Error</th>
-                    <th className="px-3 py-2 text-right">Rel. Error</th>
+                    <th className="px-3 py-2 text-right">Abs. error</th>
+                    <th className="px-3 py-2 text-right">Rel. error</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-subtle">
@@ -439,9 +475,13 @@ export default function DatasetsSection() {
                     const meta = METHOD_MAP[res.method];
                     const color = getMethodColor(res.method, theme);
                     const style = METHOD_STYLES[res.method];
+                    const hasRel =
+                      !res.error &&
+                      typeof res.relError === 'number' &&
+                      Number.isFinite(res.relError);
 
                     return (
-                      <tr key={res.method}>
+                      <tr key={res.method} className="hover:bg-elevated/40">
                         <td className="px-3 py-2">
                           <div className="flex items-center gap-2">
                             <span
@@ -453,16 +493,16 @@ export default function DatasetsSection() {
                               <div className="font-medium text-primary">
                                 {meta.shortName}
                               </div>
-                              <div className="font-mono text-[10px] text-muted">
+                              <div className="text-[11px] text-muted">
                                 {style.dash}
                               </div>
                             </div>
                           </div>
                         </td>
-                        <td className="px-3 py-2 font-mono text-secondary">
+                        <td className="px-3 py-2 text-secondary">
                           {res.error ? '—' : res.spacingLabel}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono text-primary">
+                        <td className="px-3 py-2 text-right text-primary">
                           {res.error ? (
                             <span className="text-amber-700 dark:text-amber-300">
                               {res.error}
@@ -471,15 +511,17 @@ export default function DatasetsSection() {
                             `${fmtVal(res.value)}${derivUnit}`
                           )}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono text-secondary">
+                        <td className="px-3 py-2 text-right text-secondary">
                           {res.error ? '—' : fmtVal(res.absError)}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono text-secondary">
-                          {!res.error &&
-                          typeof res.relError === 'number' &&
-                          Number.isFinite(res.relError)
-                            ? `${fmtVal(res.relError * 100)}%`
-                            : '—'}
+                        <td className="px-3 py-2 text-right text-secondary">
+                          {hasRel ? (
+                            `${fmtVal(/** @type {number} */ (res.relError) * 100)}%`
+                          ) : (
+                            <span title="Not defined when the reference derivative is 0.">
+                              —
+                            </span>
+                          )}
                         </td>
                       </tr>
                     );

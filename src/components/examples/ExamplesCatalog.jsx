@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { examples } from '@/data/examples';
+import { HEADING_CLASSES } from '@/lib/typography';
 import ExampleCard from './ExampleCard';
 import ApplicationsSection from './ApplicationsSection';
 
@@ -61,20 +62,20 @@ export default function ExamplesCatalog() {
   return (
     <div className="space-y-10">
       {/* Header & Category Filter */}
-      <section className="rounded-xl border border-border-subtle bg-surface p-6 shadow-sm">
-        <h1 className="text-2xl font-bold tracking-tight text-primary">
+      <section className="border-b border-border-subtle pb-6">
+        <h1 className={HEADING_CLASSES.pageTitle}>
           Verified Mathematical Examples
         </h1>
-        <p className="mt-2 max-w-3xl text-sm text-secondary">
-          Explore curated functions, edge cases, and domain-validation tests.
-          Open any example directly in the Calculator to inspect stencils,
-          convergence, and error bounds.
+        <p className="prose-measure mt-2 text-sm text-secondary">
+          Curated functions, corner cases, and domain-validation checks. Open
+          any example in the Calculator to inspect stencils, convergence, and
+          error bounds.
         </p>
 
         <div
           role="group"
           aria-label="Filter examples by category"
-          className="mt-5 flex flex-wrap gap-2"
+          className="mt-5 flex flex-wrap gap-4 border-t border-border-subtle pt-3"
         >
           {CATEGORIES.map((category) => {
             const active = selectedCategory === category;
@@ -84,10 +85,10 @@ export default function ExamplesCatalog() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setSelectedCategory(category)}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-medium capitalize transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`border-b-2 pb-1 text-xs font-medium capitalize transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   active
-                    ? 'border-accent bg-accent/15 text-accent'
-                    : 'border-border-subtle bg-elevated text-secondary hover:bg-muted-bg hover:text-primary'
+                    ? 'border-accent text-primary'
+                    : 'border-transparent text-secondary hover:text-primary'
                 }`}
               >
                 {category}
@@ -97,9 +98,9 @@ export default function ExamplesCatalog() {
         </div>
       </section>
 
-      {/* Examples Grid (1 col on mobile, 2 on md+) */}
+      {/* Examples Ruled Index */}
       <section aria-label="Examples list">
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="border-t border-b border-border-strong bg-surface px-4 sm:px-6">
           {filteredExamples.map((example) => (
             <ExampleCard
               key={example.id}

@@ -15,31 +15,26 @@ const NAV_ITEMS = [
 ];
 
 /**
- * Global application header with logo/title, primary navigation, and theme toggle.
+ * Global application header with typographic title, underline navigation, and theme toggle.
  * @returns {import('react').JSX.Element}
  */
 export default function Header() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border-subtle bg-surface/90 backdrop-blur">
+    <header className="border-b border-border-subtle bg-surface">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-3 group">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent font-mono text-sm font-bold text-white dark:text-slate-950">
-            f&prime;(x)
-          </div>
-          <div className="flex flex-col">
-            <span className="text-base font-semibold tracking-tight text-primary group-hover:text-accent transition-colors">
-              Numerical Differentiation Calculator
-            </span>
-            <span className="text-xs text-muted">
-              Team DHCP Next &middot; University Lab
-            </span>
-          </div>
+        <Link
+          href="/"
+          className="group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+        >
+          <span className="font-serif text-lg font-medium tracking-tight text-primary group-hover:text-accent transition-colors">
+            Numerical Differentiation Calculator
+          </span>
         </Link>
 
-        <div className="flex items-center gap-3 sm:gap-6">
-          <nav aria-label="Main navigation" className="flex items-center gap-1">
+        <div className="flex items-center gap-4 sm:gap-6">
+          <nav aria-label="Main navigation" className="flex items-center gap-4">
             {NAV_ITEMS.map((item) => {
               const isActive =
                 item.href === '/'
@@ -49,10 +44,10 @@ export default function Header() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                  className={`border-b-2 py-1 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     isActive
-                      ? 'bg-accent/15 text-accent'
-                      : 'text-secondary hover:bg-elevated hover:text-primary'
+                      ? 'border-accent text-primary'
+                      : 'border-transparent text-secondary hover:text-primary'
                   }`}
                 >
                   {item.label}

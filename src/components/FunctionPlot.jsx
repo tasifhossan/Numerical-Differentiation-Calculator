@@ -19,6 +19,8 @@ import {
 } from '@/lib/engine';
 import { getMethodColor, getThemeTokens, METHOD_STYLES } from '@/lib/theme';
 import { downloadPlotlyImage } from '@/lib/exportUtils';
+import { estimateYBounds, placeDirectLineLabels } from '@/lib/plotLabels';
+import { HEADING_CLASSES } from '@/lib/typography';
 import { useCalcStore } from '@/store/useCalcStore';
 
 const SAMPLE_COUNT = 600;
@@ -440,32 +442,106 @@ export default function FunctionPlot({ demoConfig } = {}) {
     ]
   );
 
-  const layout = useMemo(
-    () => ({
+  const layout = useMemo(() => {
+    const halfSpan = Math.max(
+      h * 1.5,
+      (activeRange[1] - activeRange[0]) * 0.22
+    );
+    const [yMin, yMax] = estimateYBounds(curveData.ys);
+    /** @type {import('@/lib/plotLabels').LineLabelCandidate[]} */
+    const candidates = [];
+
+    if (
+      showComparisonOverlay &&
+      curveData.y0 !== null &&
+      curveData.exactSlope !== null
+    ) {
+      candidates.push({
+        x0: x,
+        y0: curveData.y0,
+        slope: curveData.exactSlope,
+        text: 'exact tangent',
+        color: tokens.textSecondary,
+        halfSpan,
+        index: 0,
+      });
+    }
+
+    if (showComparisonOverlay && curveData.y0 !== null) {
+      methodResults.forEach((res, idx) => {
+        if (
+          hiddenOverlayMethods.includes(res.method) ||
+          res.error ||
+          !Number.isFinite(res.value)
+        ) {
+          return;
+        }
+        const meta = METHOD_MAP[res.method];
+        const color = getMethodColor(res.method, theme);
+        candidates.push({
+          x0: x,
+          y0: curveData.y0,
+          slope: res.value,
+          text: meta.shortName.toLowerCase(),
+          color,
+          halfSpan,
+          index: idx + 1,
+        });
+      });
+    }
+
+    const annotations = placeDirectLineLabels(candidates, {
+      xMin: activeRange[0],
+      xMax: activeRange[1],
+      yMin,
+      yMax,
+    });
+
+    return {
       autosize: true,
       height: plotHeight,
-      margin: { l: 54, r: 20, t: 20, b: 44 },
+      margin: { l: 56, r: 24, t: 24, b: 48 },
       paper_bgcolor: tokens.plotBg,
       plot_bgcolor: tokens.plotBg,
       font: {
+        family: 'IBM Plex Sans, system-ui, sans-serif',
         color: tokens.textSecondary,
         size: 12,
       },
+      hoverlabel: {
+        bgcolor: tokens.bgSurface,
+        bordercolor: tokens.borderStrong,
+        font: { color: tokens.textPrimary, size: 12 },
+      },
       showlegend: false,
       xaxis: {
-        title: { text: 'x' },
+        title: { text: '<i>x</i>' },
         range: activeRange,
         showgrid: showGrid,
         gridcolor: tokens.plotGrid,
         zerolinecolor: tokens.plotZero,
+        zerolinewidth: 1,
         linecolor: tokens.plotAxis,
+        tickfont: { size: 11 },
+        showspikes: true,
+        spikethickness: 1,
+        spikecolor: tokens.textMuted,
+        spikemode: 'across',
+        spikesnap: 'cursor',
       },
       yaxis: {
-        title: { text: 'f(x)' },
+        title: { text: '<i>f</i>(<i>x</i>)' },
         showgrid: showGrid,
         gridcolor: tokens.plotGrid,
         zerolinecolor: tokens.plotZero,
+        zerolinewidth: 1,
         linecolor: tokens.plotAxis,
+        tickfont: { size: 11 },
+        showspikes: true,
+        spikethickness: 1,
+        spikecolor: tokens.textMuted,
+        spikemode: 'across',
+        spikesnap: 'cursor',
       },
       shapes: [
         {
@@ -483,10 +559,24 @@ export default function FunctionPlot({ demoConfig } = {}) {
           },
         },
       ],
+      annotations,
       hovermode: 'closest',
-    }),
-    [activeRange, plotHeight, showGrid, tokens, x]
-  );
+    };
+  }, [
+    activeRange,
+    curveData.exactSlope,
+    curveData.y0,
+    curveData.ys,
+    h,
+    hiddenOverlayMethods,
+    methodResults,
+    plotHeight,
+    showComparisonOverlay,
+    showGrid,
+    theme,
+    tokens,
+    x,
+  ]);
 
   // Imperative frame update for 60fps convergence animation without React re-renders
   const handleAnimFrame = useCallback(
@@ -629,7 +719,7 @@ export default function FunctionPlot({ demoConfig } = {}) {
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-base font-semibold text-primary">
+            <h1 className={HEADING_CLASSES.section}>
               Function &amp; Stencil Plot
             </h1>
             <p className="text-xs text-muted">
@@ -703,9 +793,9 @@ export default function FunctionPlot({ demoConfig } = {}) {
                 downloadPlotlyImage(graphDivRef.current, 'png', 'function-plot')
               }
               aria-label="Export function plot as PNG"
-              className="rounded-md border border-border-strong bg-surface px-2 py-1 text-xs font-medium text-primary hover:bg-elevated disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="rounded border border-border-strong bg-surface px-2.5 py-1 text-xs font-medium text-primary hover:bg-elevated disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              PNG
+              Export PNG
             </button>
 
             <button
@@ -715,51 +805,56 @@ export default function FunctionPlot({ demoConfig } = {}) {
                 downloadPlotlyImage(graphDivRef.current, 'svg', 'function-plot')
               }
               aria-label="Export function plot as SVG"
-              className="rounded-md border border-border-strong bg-surface px-2 py-1 text-xs font-medium text-primary hover:bg-elevated disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="rounded border border-border-strong bg-surface px-2.5 py-1 text-xs font-medium text-primary hover:bg-elevated disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              SVG
+              Export SVG
             </button>
           </div>
         </div>
       )}
 
-      {/* Main Plotly Canvas + Live HUD Overlay */}
+      {/* Main Plotly Canvas + Figure Readout */}
       {curveData.parseError ? (
         <div
           style={{ height: `${plotHeight}px` }}
-          className="flex items-center justify-center rounded-lg border border-red-500/30 bg-red-500/5 p-6 text-center text-sm text-red-600 dark:text-red-400"
+          className="flex items-center justify-center border border-red-600/30 bg-red-500/5 p-6 text-center text-sm text-red-700 dark:text-red-300"
         >
           {curveData.parseError}
         </div>
       ) : (
-        <div className="relative overflow-hidden rounded-lg border border-border-subtle">
+        <div className="space-y-2">
+          <div
+            role="region"
+            aria-label="Function and stencil plot"
+            className="overflow-hidden border border-border-subtle"
+          >
+            <PlotlyChart
+              data={traces}
+              layout={layout}
+              config={{
+                responsive: true,
+                displaylogo: false,
+                modeBarButtonsToRemove: ['lasso2d', 'select2d'],
+              }}
+              useResizeHandler
+              style={{ width: '100%', height: `${plotHeight}px` }}
+              onInitialized={(_, gd) => {
+                graphDivRef.current = gd;
+              }}
+              onUpdate={(_, gd) => {
+                graphDivRef.current = gd;
+              }}
+              onRelayout={handleRelayout}
+              onClick={handleClick}
+            />
+          </div>
           <div
             ref={hudRef}
             aria-live="off"
-            className="pointer-events-none absolute top-2.5 left-14 z-10 rounded-md border border-border-subtle bg-surface/90 px-2.5 py-1 font-mono text-xs text-primary shadow-xs backdrop-blur-xs"
+            className="text-xs tabular-nums text-secondary"
           >
             {formatHudText(h, methodResults)}
           </div>
-
-          <PlotlyChart
-            data={traces}
-            layout={layout}
-            config={{
-              responsive: true,
-              displaylogo: false,
-              modeBarButtonsToRemove: ['lasso2d', 'select2d'],
-            }}
-            useResizeHandler
-            style={{ width: '100%', height: `${plotHeight}px` }}
-            onInitialized={(_, gd) => {
-              graphDivRef.current = gd;
-            }}
-            onUpdate={(_, gd) => {
-              graphDivRef.current = gd;
-            }}
-            onRelayout={handleRelayout}
-            onClick={handleClick}
-          />
         </div>
       )}
 
@@ -773,19 +868,17 @@ export default function FunctionPlot({ demoConfig } = {}) {
         />
       )}
 
-      {/* Interactive Legend (toggle on/off per method + exact tangent indicator) */}
+      {/* Interactive Legend (plain inline row separated by hairline) */}
       <div
         aria-label="Plot legend"
-        className="flex flex-wrap items-center gap-2 rounded-lg border border-border-subtle bg-elevated/60 px-3 py-2"
+        className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-2.5"
       >
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-          Legend:
-        </span>
+        <span className="text-xs font-medium text-muted">Legend:</span>
 
         {showComparisonOverlay && curveData.exactSlope !== null && (
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2 py-1 text-xs text-secondary">
+          <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 text-xs text-secondary">
             <span
-              className="inline-block h-1 w-5 rounded-full"
+              className="inline-block h-0.5 w-5"
               style={{ backgroundColor: tokens.textSecondary }}
               aria-hidden="true"
             />
@@ -813,10 +906,10 @@ export default function FunctionPlot({ demoConfig } = {}) {
                     ? `Show ${meta.name} on plot`
                     : `Hide ${meta.name} on plot`
                 }
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-opacity ${
+                className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   isHidden
-                    ? 'border-border-subtle bg-surface/50 text-muted opacity-50'
-                    : 'border-border-strong bg-surface text-primary hover:bg-elevated'
+                    ? 'border-border-subtle text-muted opacity-50'
+                    : 'border-border-strong text-primary hover:bg-elevated'
                 }`}
               >
                 <svg

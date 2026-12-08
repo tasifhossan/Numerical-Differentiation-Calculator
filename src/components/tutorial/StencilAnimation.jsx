@@ -20,6 +20,8 @@ import {
   DEFAULT_STENCIL_H_SEQUENCE,
 } from '@/lib/stencilFrames';
 import { getMethodColor, getThemeTokens, METHOD_STYLES } from '@/lib/theme';
+import { placeDirectLineLabels } from '@/lib/plotLabels';
+import { HEADING_CLASSES } from '@/lib/typography';
 
 const DEMO_FN = 'sin(x)';
 const DEMO_X0 = 1;
@@ -289,27 +291,62 @@ export default function StencilAnimation() {
       });
     }
 
+    /** @type {import('@/lib/plotLabels').LineLabelCandidate[]} */
+    const labelCandidates = [
+      {
+        x0: DEMO_X0,
+        y0: baseCurve.y0,
+        slope: baseCurve.exact,
+        text: 'exact tangent',
+        color: tokens.textSecondary,
+        halfSpan: 0.9,
+        index: 0,
+      },
+    ];
+    if (activeFrame.value !== null) {
+      labelCandidates.push({
+        x0: DEMO_X0,
+        y0: baseCurve.y0,
+        slope: activeFrame.value,
+        text: METHOD_MAP[method].shortName.toLowerCase(),
+        color,
+        halfSpan: 0.9,
+        index: 1,
+      });
+    }
+    const annotations = placeDirectLineLabels(labelCandidates, {
+      xMin: -0.2,
+      xMax: 2.5,
+      yMin: -0.2,
+      yMax: 1.25,
+    });
+
     return {
       traces: list,
       layout: {
         autosize: true,
         height: 290,
-        margin: { l: 48, r: 16, t: 16, b: 40 },
+        margin: { l: 52, r: 20, t: 20, b: 44 },
         paper_bgcolor: tokens.plotBg,
         plot_bgcolor: tokens.plotBg,
-        font: { color: tokens.textSecondary, size: 11 },
+        font: {
+          family: 'IBM Plex Sans, system-ui, sans-serif',
+          color: tokens.textSecondary,
+          size: 11,
+        },
         xaxis: {
-          title: { text: 'x' },
+          title: { text: '<i>x</i>' },
           range: [-0.2, 2.5],
           gridcolor: tokens.plotGrid,
           linecolor: tokens.plotAxis,
         },
         yaxis: {
-          title: { text: 'f(x)' },
+          title: { text: '<i>f</i>(<i>x</i>)' },
           range: [-0.2, 1.25],
           gridcolor: tokens.plotGrid,
           linecolor: tokens.plotAxis,
         },
+        annotations,
         legend: { orientation: 'h', y: -0.25, x: 0 },
       },
     };
@@ -318,21 +355,20 @@ export default function StencilAnimation() {
   return (
     <section
       aria-labelledby="conceptual-animations-heading"
-      className="space-y-4 rounded-xl border border-border-subtle bg-surface p-6 shadow-sm"
+      className="space-y-4 border-t border-border-subtle pt-6"
     >
       <div>
         <h2
           id="conceptual-animations-heading"
-          className="text-xl font-bold tracking-tight text-primary"
+          className={HEADING_CLASSES.section}
         >
           Conceptual Animations
         </h2>
-        <p className="mt-1 text-sm text-secondary">
+        <p className="prose-measure mt-1 text-sm text-secondary">
           Watch how each stencil&apos;s sample points and secant (or quadratic
           parabola for <span className="font-mono">div2</span>) converge toward
-          the exact tangent of <span className="font-mono">sin(x)</span> at{' '}
-          <span className="font-mono">x0 = 1</span> as{' '}
-          <span className="font-mono">h</span> shrinks.
+          the exact tangent of <span className="font-mono">sin(x)</span> at x
+          <sub>0</sub> = 1 as h shrinks.
         </p>
       </div>
 
@@ -340,7 +376,7 @@ export default function StencilAnimation() {
       <div
         role="tablist"
         aria-label="Conceptual animation method selector"
-        className="flex flex-wrap gap-2"
+        className="flex flex-wrap gap-4 border-b border-border-subtle"
       >
         {METHOD_TABS.map((tab) => {
           const active = tab.id === method;
@@ -352,10 +388,10 @@ export default function StencilAnimation() {
               role="tab"
               aria-selected={active}
               onClick={() => handleSelectMethod(tab.id)}
-              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              className={`inline-flex items-center gap-2 border-b-2 pb-2 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 active
-                  ? 'border-accent bg-accent/15 text-accent'
-                  : 'border-border-subtle bg-elevated text-secondary hover:bg-muted-bg hover:text-primary'
+                  ? 'border-accent text-primary'
+                  : 'border-transparent text-secondary hover:text-primary'
               }`}
             >
               <span
@@ -369,10 +405,11 @@ export default function StencilAnimation() {
         })}
       </div>
 
-      {/* Plot + Live Caption */}
+      {/* Plot */}
       <div
+        role="region"
         aria-label={`Conceptual stencil animation plot for ${activeFrame.methodLabel}`}
-        className="overflow-hidden rounded-lg border border-border-subtle"
+        className="overflow-hidden border border-border-strong bg-surface"
       >
         <PlotlyChart
           data={traces}
@@ -387,8 +424,8 @@ export default function StencilAnimation() {
         />
       </div>
 
-      {/* Controls: Play / Pause / Step / Reset + Speed */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-subtle bg-elevated/60 px-3 py-2">
+      {/* Controls: Play / Pause / Step / Reset + Speed (inline row, no nested box) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
         <div className="flex flex-wrap items-center gap-2">
           {isPlaying ? (
             <button
@@ -461,14 +498,14 @@ export default function StencilAnimation() {
         </div>
       </div>
 
-      {/* Live KaTeX Caption + Text Alternative */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-subtle bg-canvas px-3.5 py-2.5 text-xs">
+      {/* Live KaTeX Caption (full width) + Readout row below */}
+      <div className="space-y-2 border-l-2 border-border-strong bg-elevated/40 px-3.5 py-2.5">
         <div
-          className="overflow-x-auto text-primary"
+          className="text-sm text-primary"
           dangerouslySetInnerHTML={{ __html: formulaHtml }}
         />
 
-        <div className="flex flex-wrap items-center gap-3 font-mono text-secondary">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs tabular-nums text-secondary">
           <span>
             Frame {activeFrame.index + 1}/{frames.length}
           </span>
@@ -489,7 +526,8 @@ export default function StencilAnimation() {
       <p className="text-xs text-muted">
         Text description: At frame {activeFrame.index + 1} of {frames.length},{' '}
         {activeFrame.methodLabel} evaluates {activeFrame.samplePoints.length}{' '}
-        stencil points around x0 = {DEMO_X0} with step size h = {activeFrame.h}.
+        stencil points around x<sub>0</sub> = {DEMO_X0} with step size h ={' '}
+        {activeFrame.h}.
       </p>
     </section>
   );

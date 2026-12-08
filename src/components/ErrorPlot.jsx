@@ -351,26 +351,40 @@ export default function ErrorPlot() {
     return {
       autosize: true,
       height: 360,
-      margin: { l: 64, r: 20, t: 28, b: 54 },
+      margin: { l: 64, r: 24, t: 28, b: 56 },
       paper_bgcolor: tokens.plotBg,
       plot_bgcolor: tokens.plotBg,
       font: {
+        family: 'IBM Plex Sans, system-ui, sans-serif',
         color: tokens.textSecondary,
         size: 12,
       },
+      hoverlabel: {
+        bgcolor: tokens.bgSurface,
+        bordercolor: tokens.borderStrong,
+        font: { color: tokens.textPrimary, size: 12 },
+      },
       xaxis: {
-        title: { text: 'Step size h (log)' },
+        title: { text: 'Step size <i>h</i> (log)' },
         type: 'log',
         gridcolor: tokens.plotGrid,
         linecolor: tokens.plotAxis,
         exponentformat: 'e',
+        tickfont: { size: 11 },
+        showspikes: true,
+        spikethickness: 1,
+        spikecolor: tokens.textMuted,
       },
       yaxis: {
-        title: { text: 'Absolute error |err| (log)' },
+        title: { text: 'Absolute error |<i>err</i>| (log)' },
         type: 'log',
         gridcolor: tokens.plotGrid,
         linecolor: tokens.plotAxis,
         exponentformat: 'e',
+        tickfont: { size: 11 },
+        showspikes: true,
+        spikethickness: 1,
+        spikecolor: tokens.textMuted,
       },
       legend: {
         orientation: 'h',
@@ -491,13 +505,17 @@ export default function ErrorPlot() {
 
       {/* Main Plot or Friendly Empty State */}
       {!hasData ? (
-        <div className="flex h-[320px] items-center justify-center rounded-lg border border-border-subtle bg-elevated/50 p-6 text-center text-sm text-muted">
+        <div className="flex h-[320px] items-center justify-center border border-border-subtle bg-surface p-6 text-center text-sm text-muted">
           {methods.length === 0
             ? 'Select at least one method to view the error convergence plot.'
             : 'No error data: the exact derivative is not available for this function at this point.'}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border-subtle">
+        <div
+          role="region"
+          aria-label="Log-log error convergence plot"
+          className="overflow-hidden border border-border-strong bg-surface"
+        >
           <PlotlyChart
             data={traces}
             layout={layout}
@@ -518,87 +536,87 @@ export default function ErrorPlot() {
         </div>
       )}
 
-      {/* Recommended Step Size Card */}
+      {/* Recommended Step Size (ruled table) */}
       {analyses.length > 0 && (
-        <div className="rounded-lg border border-border-subtle bg-elevated/50 p-4 space-y-3">
+        <div className="border-t border-border-subtle pt-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
+            <h3 className="font-serif text-base font-medium text-primary">
               Recommended step size
             </h3>
-            <span className="text-[11px] text-muted">
-              Dashed: theoretical h* &middot; Dash-dot: empirical h*
+            <span className="text-xs text-muted">
+              Dashed: theoretical h*, dash-dot: empirical h*
             </span>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            {analyses.map(({ methodId, analysis }) => {
-              const meta = METHOD_MAP[methodId];
-              const color = getMethodColor(methodId, theme);
-              const { order, hOptTheory, hOptEmpirical } = analysis;
+          <div className="overflow-x-auto border-t border-b border-border-strong">
+            <table className="w-full border-collapse text-left text-xs tabular-nums">
+              <thead>
+                <tr className="border-b border-border-strong text-muted">
+                  <th className="px-3 py-2 font-medium">Method</th>
+                  <th className="px-3 py-2 text-right font-medium">
+                    Theoretical h*
+                  </th>
+                  <th className="px-3 py-2 text-right font-medium">
+                    Empirical h*
+                  </th>
+                  <th className="px-3 py-2 font-medium">Source</th>
+                  <th className="px-3 py-2 font-medium">Observed order</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle">
+                {analyses.map(({ methodId, analysis }) => {
+                  const meta = METHOD_MAP[methodId];
+                  const color = getMethodColor(methodId, theme);
+                  const { order, hOptTheory, hOptEmpirical } = analysis;
+                  const hasSlope =
+                    order &&
+                    typeof order.slope === 'number' &&
+                    Number.isFinite(order.slope);
 
-              const hasSlope =
-                order &&
-                typeof order.slope === 'number' &&
-                Number.isFinite(order.slope);
-
-              return (
-                <div
-                  key={methodId}
-                  className="rounded-lg border border-border-subtle bg-surface p-3 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="inline-block h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: color }}
-                        aria-hidden="true"
-                      />
-                      <span className="text-sm font-semibold text-primary">
-                        {meta.shortName}
-                      </span>
-                    </div>
-
-                    {hasSlope ? (
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
-                          order.ok
-                            ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                            : 'border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                        }`}
-                      >
-                        observed {order.slope.toFixed(2)} vs expected{' '}
-                        {order.expected}
-                      </span>
-                    ) : (
-                      <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                        {order?.reason || 'Order unavailable'}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 font-mono text-xs">
-                    <div>
-                      <span className="text-muted">Theoretical h*: </span>
-                      <span className="text-primary">
+                  return (
+                    <tr key={methodId}>
+                      <td className="px-3 py-2 font-medium text-primary">
+                        <span className="inline-flex items-center gap-2">
+                          <span
+                            className="inline-block h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: color }}
+                            aria-hidden="true"
+                          />
+                          {meta.shortName}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-right text-primary">
                         {fmtSci(hOptTheory?.h)}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-muted">Empirical h*: </span>
-                      <span className="text-primary">
+                      </td>
+                      <td className="px-3 py-2 text-right text-primary">
                         {fmtSci(hOptEmpirical?.robustH)}
-                      </span>
-                    </div>
-                  </div>
-
-                  {hOptTheory?.source && (
-                    <p className="text-[11px] text-muted">
-                      Source: {hOptTheory.source}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
+                      </td>
+                      <td className="px-3 py-2 text-secondary">
+                        {hOptTheory?.source ?? '—'}
+                      </td>
+                      <td className="px-3 py-2">
+                        {hasSlope ? (
+                          <span
+                            className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                              order.ok
+                                ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : 'border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            }`}
+                          >
+                            observed {order.slope.toFixed(2)} vs expected{' '}
+                            {order.expected}
+                          </span>
+                        ) : (
+                          <span className="text-amber-700 dark:text-amber-300">
+                            {order?.reason || 'Order unavailable'}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

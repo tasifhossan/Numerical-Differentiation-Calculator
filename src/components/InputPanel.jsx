@@ -115,7 +115,7 @@ export default function InputPanel() {
       <div className="space-y-2">
         <label
           htmlFor="calc-fn-input"
-          className="block text-xs font-semibold uppercase tracking-wider text-muted"
+          className="block text-sm font-medium text-primary"
         >
           Function f(x)
         </label>
@@ -129,21 +129,21 @@ export default function InputPanel() {
           autoComplete="off"
           aria-invalid={!fnValidation.valid}
           aria-describedby="calc-fn-feedback"
-          className={`w-full rounded-lg border bg-elevated px-3 py-2 font-mono text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-2 ${
+          className={`w-full rounded border bg-surface px-3 py-2 font-mono text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-2 ${
             fnValidation.valid
               ? 'border-border-strong focus:ring-accent'
-              : 'border-red-500 focus:ring-red-500'
+              : 'border-red-600 focus:ring-red-600'
           }`}
         />
 
         <div id="calc-fn-feedback" aria-live="polite">
           {fnValidation.valid ? (
             <div
-              className="overflow-x-auto rounded-lg border border-border-subtle bg-canvas px-3 py-2 text-sm text-primary"
+              className="overflow-x-auto border-l-2 border-border-strong bg-elevated/50 px-3 py-1.5 text-sm text-primary"
               dangerouslySetInnerHTML={{ __html: fnValidation.texHtml }}
             />
           ) : (
-            <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+            <p className="border-l-2 border-red-600 bg-red-500/10 px-3 py-1.5 text-xs text-red-700 dark:text-red-300">
               {fnValidation.error}
             </p>
           )}
@@ -151,12 +151,12 @@ export default function InputPanel() {
       </div>
 
       {/* Evaluation point x */}
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <label
           htmlFor="calc-x-input"
-          className="block text-xs font-semibold uppercase tracking-wider text-muted"
+          className="block text-sm font-medium text-primary"
         >
-          Point x<sub>0</sub>
+          Evaluation point x<sub>0</sub>
         </label>
         <input
           id="calc-x-input"
@@ -173,7 +173,7 @@ export default function InputPanel() {
             }
           }}
           onBlur={() => setXDraft(null)}
-          className="w-full rounded-lg border border-border-strong bg-elevated px-3 py-2 font-mono text-sm text-primary focus:outline-none focus:ring-2 focus:ring-accent"
+          className="w-full rounded border border-border-strong bg-surface px-3 py-1.5 text-sm tabular-nums text-primary focus:outline-none focus:ring-2 focus:ring-accent"
         />
       </div>
 
@@ -182,11 +182,11 @@ export default function InputPanel() {
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor="calc-h-input"
-            className="text-xs font-semibold uppercase tracking-wider text-muted"
+            className="text-sm font-medium text-primary"
           >
-            Step Size h
+            Step size h
           </label>
-          <span className="font-mono text-xs text-muted">
+          <span className="text-xs tabular-nums text-muted">
             10<sup>-8</sup> to 1
           </span>
         </div>
@@ -207,9 +207,9 @@ export default function InputPanel() {
           }}
           onBlur={() => setHDraft(null)}
           aria-invalid={hOutOfRange}
-          className={`w-full rounded-lg border bg-elevated px-3 py-2 font-mono text-sm text-primary focus:outline-none focus:ring-2 ${
+          className={`w-full rounded border bg-surface px-3 py-1.5 text-sm tabular-nums text-primary focus:outline-none focus:ring-2 ${
             hOutOfRange
-              ? 'border-amber-500 focus:ring-amber-500'
+              ? 'border-amber-600 focus:ring-amber-600'
               : 'border-border-strong focus:ring-accent'
           }`}
         />
@@ -231,31 +231,29 @@ export default function InputPanel() {
           className="w-full cursor-pointer accent-[var(--accent-primary)]"
         />
 
-        <div className="flex justify-between font-mono text-[11px] text-muted">
+        <div className="flex justify-between text-[11px] tabular-nums text-muted">
           <span>1e-8</span>
           <span>1e-4</span>
           <span>1</span>
         </div>
 
         {hOutOfRange && (
-          <p className="text-xs text-amber-600 dark:text-amber-400">
+          <p className="text-xs text-amber-700 dark:text-amber-300">
             Step size h is clamped to [1e-8, 1].
           </p>
         )}
       </div>
 
       {/* Method selection checkboxes */}
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-muted">
-            Methods
-          </span>
-          <span className="text-xs text-muted">
+          <span className="text-sm font-medium text-primary">Methods</span>
+          <span className="text-xs tabular-nums text-muted">
             {methods.length} selected
           </span>
         </div>
 
-        <div className="space-y-2">
+        <div className="divide-y divide-border-subtle border-t border-b border-border-subtle">
           {METHODS.map((method) => {
             const checked = methods.includes(method.id);
             const style = METHOD_STYLES[method.id];
@@ -264,13 +262,11 @@ export default function InputPanel() {
             return (
               <label
                 key={method.id}
-                className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 transition-colors ${
-                  checked
-                    ? 'border-border-strong bg-elevated'
-                    : 'border-border-subtle bg-surface opacity-75 hover:opacity-100'
+                className={`flex cursor-pointer items-center justify-between gap-2 py-2 transition-opacity ${
+                  checked ? 'opacity-100' : 'opacity-65 hover:opacity-100'
                 }`}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <input
                     type="checkbox"
                     checked={checked}
@@ -296,12 +292,12 @@ export default function InputPanel() {
                       strokeLinecap="round"
                     />
                   </svg>
-                  <span className="truncate text-sm font-medium text-primary">
+                  <span className="truncate text-sm text-primary">
                     {method.shortName}
                   </span>
                 </div>
 
-                <span className="shrink-0 rounded bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-muted">
+                <span className="shrink-0 text-xs tabular-nums text-muted">
                   {method.order}
                 </span>
               </label>

@@ -6,6 +6,7 @@ import FunctionPlot from './FunctionPlot';
 import ResultsTabs from './ResultsTabs';
 import PermalinkBar from './PermalinkBar';
 import ConfigBar from './ConfigBar';
+import { HEADING_CLASSES } from '@/lib/typography';
 import { useCalcStore } from '@/store/useCalcStore';
 
 /**
@@ -39,38 +40,26 @@ export default function CalculatorShell() {
 
   return (
     <div className="space-y-4 pb-16 lg:pb-0">
-      {/* Top Action Bar (Mobile summary + drawer trigger + Copy link permalink) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface px-4 py-2.5 shadow-sm">
+      {/* Top Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-expanded={drawerOpen}
             aria-controls="mobile-input-drawer"
-            className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-border-strong bg-elevated px-3 py-1.5 text-xs font-medium text-primary hover:bg-muted-bg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent md:hidden"
+            className="inline-flex shrink-0 items-center gap-2 rounded border border-border-strong bg-surface px-3 py-1.5 text-xs font-medium text-primary hover:bg-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-accent md:hidden"
           >
-            <svg
-              aria-hidden="true"
-              className="h-4 w-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M4 6h16M4 12h16M4 18h10" />
-            </svg>
             Inputs
           </button>
 
-          <div className="min-w-0">
+          <div className="min-w-0 tabular-nums">
             <p className="truncate font-mono text-xs text-primary">
               f(x) = {fn || '...'}
             </p>
-            <p className="font-mono text-[11px] text-muted">
-              x0={x} &middot; h={h} &middot; {methods.length} method
-              {methods.length === 1 ? '' : 's'}
+            <p className="text-xs text-muted">
+              x₀ = {x}, h = {h}, {methods.length}{' '}
+              {methods.length === 1 ? 'method' : 'methods'}
             </p>
           </div>
         </div>
@@ -97,8 +86,8 @@ export default function CalculatorShell() {
           />
           <aside className="relative z-10 flex h-full w-80 max-w-[85vw] flex-col overflow-y-auto border-r border-border-subtle bg-surface p-5 shadow-xl">
             <div className="mb-4 flex items-center justify-between border-b border-border-subtle pb-3">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-primary">
-                Inputs &amp; Methods
+              <h2 className={HEADING_CLASSES.subsection}>
+                Parameters
               </h2>
               <button
                 type="button"
@@ -125,19 +114,19 @@ export default function CalculatorShell() {
         </div>
       )}
 
-      {/* Main Workspace: Left (inputs on md+) + Center/Bottom */}
-      <div className="flex flex-col gap-5 md:flex-row md:items-start">
-        <aside className="hidden md:block md:w-75 lg:w-80 shrink-0 rounded-xl border border-border-subtle bg-surface p-5 shadow-sm">
-          <h2 className="mb-4 border-b border-border-subtle pb-2.5 text-xs font-semibold uppercase tracking-wider text-muted">
-            Inputs &amp; Methods
+      {/* Main Workspace: Quiet left margin (md+) + Hero Figure & Ruled Results */}
+      <div className="flex flex-col gap-6 md:flex-row md:items-start">
+        <aside className="hidden md:block md:w-72 lg:w-76 shrink-0 md:border-r md:border-border-subtle md:pr-6">
+          <h2 className="mb-3 border-b border-border-subtle pb-2 font-serif text-base font-medium text-primary">
+            Parameters
           </h2>
           <InputPanel />
         </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-5">
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
           <section
             aria-label="Visualization workspace"
-            className="rounded-xl border border-border-subtle bg-surface p-5 shadow-sm"
+            className="border border-border-strong bg-surface p-4 sm:p-5"
           >
             <FunctionPlot />
           </section>
@@ -199,7 +188,7 @@ export default function CalculatorShell() {
                   className="inline-block h-1.5 w-8 rounded-full bg-border-strong"
                   aria-hidden="true"
                 />
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-primary">
+                <h2 className={HEADING_CLASSES.subsection}>
                   Analysis &amp; Error Plot
                 </h2>
               </div>

@@ -3,39 +3,39 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-canvas: #f8fafc;
-  --bg-surface: #ffffff;
-  --bg-elevated: #f1f5f9;
-  --bg-muted: #e2e8f0;
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #64748b;
-  --border-subtle: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --accent-primary: #0072B2;
-  --accent-hover: #005a8d;
-  --plot-bg: #ffffff;
-  --plot-grid: #e2e8f0;
-  --plot-axis: #475569;
-  --plot-zero: #94a3b8;
+  --bg-canvas: #F7F6F2;
+  --bg-surface: #FDFCF9;
+  --bg-elevated: #EFECE4;
+  --bg-muted: #E3DFD3;
+  --text-primary: #14191F;
+  --text-secondary: #464E59;
+  --text-muted: #626B78;
+  --border-subtle: #DFDBD0;
+  --border-strong: #C5BFB0;
+  --accent-primary: #005A8D;
+  --accent-hover: #00446B;
+  --plot-bg: #FDFCF9;
+  --plot-grid: #EAE6DC;
+  --plot-axis: #464E59;
+  --plot-zero: #B5AEA0;
 }
 
 .dark {
-  --bg-canvas: #0b1120;
-  --bg-surface: #111827;
-  --bg-elevated: #1e293b;
-  --bg-muted: #334155;
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --border-subtle: #1e293b;
-  --border-strong: #334155;
+  --bg-canvas: #11151C;
+  --bg-surface: #171C26;
+  --bg-elevated: #202736;
+  --bg-muted: #2B3447;
+  --text-primary: #EDF0F5;
+  --text-secondary: #B8C1CE;
+  --text-muted: #8B95A5;
+  --border-subtle: #262E3D;
+  --border-strong: #384459;
   --accent-primary: #56B4E9;
-  --accent-hover: #7cc6ef;
-  --plot-bg: #111827;
-  --plot-grid: #1e293b;
-  --plot-axis: #cbd5e1;
-  --plot-zero: #475569;
+  --accent-hover: #7CC6EF;
+  --plot-bg: #171C26;
+  --plot-grid: #232B3A;
+  --plot-axis: #B8C1CE;
+  --plot-zero: #4B566B;
 }
 
 @theme inline {
@@ -50,12 +50,22 @@
   --color-border-strong: var(--border-strong);
   --color-accent: var(--accent-primary);
   --color-accent-hover: var(--accent-hover);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-ibm-plex-sans);
+  --font-serif: var(--font-newsreader);
+  --font-mono: var(--font-ibm-plex-mono);
 }
 
 body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-ibm-plex-sans), system-ui, -apple-system, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.prose-measure {
+  max-width: 68ch;
+  line-height: 1.65;
 }

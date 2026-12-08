@@ -171,11 +171,9 @@ export default function AnimationControls({
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-subtle bg-elevated/60 px-3 py-2">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-2.5">
       <div className="flex items-center gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-          Convergence
-        </span>
+        <span className="text-xs font-medium text-muted">Convergence</span>
 
         {isPlaying ? (
           <button

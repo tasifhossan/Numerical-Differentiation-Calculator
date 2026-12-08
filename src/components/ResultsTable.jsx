@@ -192,8 +192,8 @@ export default function ResultsTable() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted">
           Comparing {methods.length} method{methods.length === 1 ? '' : 's'} at{' '}
-          <span className="font-mono text-primary">x0 = {x}</span>,{' '}
-          <span className="font-mono text-primary">h = {h}</span>.
+          <span className="text-primary">x<sub>0</sub> = {x}</span>,{' '}
+          <span className="text-primary">h = {h}</span>.
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -256,21 +256,21 @@ export default function ResultsTable() {
       )}
 
       {methods.length === 0 ? (
-        <div className="rounded-lg border border-border-subtle bg-elevated/50 p-6 text-center text-sm text-muted">
+        <div className="border-t border-b border-border-subtle py-6 text-center text-sm text-muted">
           Select at least one method in the left panel to view numerical
           results.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border-subtle">
-          <table className="w-full border-collapse text-left text-sm">
+        <div className="overflow-x-auto border-t border-b border-border-strong">
+          <table className="w-full border-collapse text-left text-sm tabular-nums">
             <thead>
-              <tr className="border-b border-border-subtle bg-elevated/80 text-xs font-semibold uppercase tracking-wider text-muted">
-                <th className="px-3.5 py-2.5">Method</th>
-                <th className="px-3.5 py-2.5 text-right">Value</th>
-                <th className="px-3.5 py-2.5 text-right">Exact</th>
-                <th className="px-3.5 py-2.5 text-right">Abs. Error</th>
-                <th className="px-3.5 py-2.5 text-right">Rel. Error</th>
-                <th className="px-3.5 py-2.5 text-center">Confidence</th>
+              <tr className="border-b border-border-strong text-xs font-medium text-muted">
+                <th className="px-3 py-2.5">Method</th>
+                <th className="px-3 py-2.5 text-right">Value</th>
+                <th className="px-3 py-2.5 text-right">Exact</th>
+                <th className="px-3 py-2.5 text-right">Abs. error</th>
+                <th className="px-3 py-2.5 text-right">Rel. error</th>
+                <th className="px-3 py-2.5 text-center">Confidence</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
@@ -284,13 +284,9 @@ export default function ResultsTable() {
                 return (
                   <tr
                     key={res.method}
-                    className={
-                      isBest
-                        ? 'bg-accent/8'
-                        : 'bg-surface hover:bg-elevated/40'
-                    }
+                    className={isBest ? 'bg-accent/6' : ''}
                   >
-                    <td className="px-3.5 py-2.5">
+                    <td className="px-3 py-2.5">
                       <div className="flex items-center gap-2">
                         <span
                           className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
@@ -301,33 +297,33 @@ export default function ResultsTable() {
                           <div className="flex items-center gap-1.5 font-medium text-primary">
                             <span>{meta.shortName}</span>
                             {isBest && (
-                              <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
+                              <span className="border border-accent/40 px-1.5 py-0.5 text-[10px] font-semibold text-accent">
                                 Best
                               </span>
                             )}
                           </div>
-                          <div className="font-mono text-[11px] text-muted">
-                            {meta.order} &middot; {style.dash}
+                          <div className="text-[11px] text-muted">
+                            {meta.order}, {style.dash}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-mono text-xs text-primary">
+                    <td className="px-3 py-2.5 text-right text-xs text-primary">
                       {res.error ? 'Error' : formatNum(res.value, decimals)}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-mono text-xs text-secondary">
+                    <td className="px-3 py-2.5 text-right text-xs text-secondary">
                       {formatNum(res.exact, decimals)}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-mono text-xs text-primary">
+                    <td className="px-3 py-2.5 text-right text-xs text-primary">
                       {formatNum(res.absError, decimals)}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-mono text-xs text-secondary">
+                    <td className="px-3 py-2.5 text-right text-xs text-secondary">
                       {typeof res.relError === 'number' &&
                       Number.isFinite(res.relError)
                         ? `${formatNum(res.relError * 100, Math.min(4, decimals))}%`
                         : '—'}
                     </td>
-                    <td className="px-3.5 py-2.5 text-center">
+                    <td className="px-3 py-2.5 text-center">
                       {badge ? (
                         <span
                           title={badge.title}

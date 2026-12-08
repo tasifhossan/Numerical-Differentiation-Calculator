@@ -164,10 +164,10 @@ export default function PerformancePanel() {
     <div className="space-y-5">
       {/* Header & Export Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted">
+        <p className="text-xs text-muted tabular-nums">
           Method convergence order, best achievable error, and ranking at{' '}
-          <span className="font-mono text-primary">x0 = {x}</span>,{' '}
-          <span className="font-mono text-primary">h = {h}</span>.
+          <span className="text-primary">x<sub>0</sub> = {x}</span>,{' '}
+          <span className="text-primary">h = {h}</span>.
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -199,14 +199,14 @@ export default function PerformancePanel() {
           statistics.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border-subtle">
-          <table className="w-full border-collapse text-left text-xs">
+        <div className="overflow-x-auto border-t border-b border-border-strong">
+          <table className="w-full border-collapse text-left text-xs tabular-nums">
             <thead>
-              <tr className="border-b border-border-subtle bg-elevated/80 uppercase tracking-wider text-muted">
+              <tr className="border-b border-border-strong font-medium text-muted">
                 <th className="px-3 py-2">Method</th>
-                <th className="px-3 py-2">Order (Obs / Exp)</th>
-                <th className="px-3 py-2 text-right">Min Error</th>
-                <th className="px-3 py-2 text-right">h at Min</th>
+                <th className="px-3 py-2">Order (obs / exp)</th>
+                <th className="px-3 py-2 text-right">Min error</th>
+                <th className="px-3 py-2 text-right">h at min</th>
                 <th className="px-3 py-2 text-right">Err at h</th>
                 <th className="px-3 py-2 text-center">Rank</th>
               </tr>
@@ -310,7 +310,7 @@ export default function PerformancePanel() {
       )}
 
       {/* Lazy Benchmark Across Examples */}
-      <div className="rounded-lg border border-border-subtle bg-elevated/50 p-4 space-y-3">
+      <div className="border-t border-border-subtle pt-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-primary">
@@ -344,11 +344,11 @@ export default function PerformancePanel() {
             <div className="overflow-x-auto rounded-lg border border-border-subtle bg-surface">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-border-subtle bg-elevated/80 uppercase tracking-wider text-muted">
+                  <tr className="border-b border-border-strong font-medium text-muted">
                     <th className="px-3 py-2">Method</th>
                     <th className="px-3 py-2 text-right">Wins</th>
-                    <th className="px-3 py-2 text-right">Median Error</th>
-                    <th className="px-3 py-2 text-right">Mean Order Dev.</th>
+                    <th className="px-3 py-2 text-right">Median error</th>
+                    <th className="px-3 py-2 text-right">Mean order dev.</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-subtle">

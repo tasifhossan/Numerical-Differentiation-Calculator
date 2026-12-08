@@ -6,8 +6,7 @@ import ErrorPlot from './ErrorPlot';
 import PerformancePanel from './PerformancePanel';
 
 /**
- * Tabbed container switching between the numerical Results table,
- * log-log Error convergence plot, and Method Performance statistics.
+ * Underline-tabbed container switching between Results, Error plot, and Performance.
  * @returns {import('react').JSX.Element}
  */
 export default function ResultsTabs() {
@@ -16,14 +15,11 @@ export default function ResultsTabs() {
   );
 
   return (
-    <section
-      aria-label="Results and error analysis"
-      className="rounded-xl border border-border-subtle bg-surface p-5 shadow-sm"
-    >
+    <section aria-label="Results and error analysis" className="space-y-4">
       <div
         role="tablist"
         aria-label="Analysis views"
-        className="mb-4 flex flex-wrap items-center gap-1 border-b border-border-subtle pb-2"
+        className="flex flex-wrap items-center gap-5 border-b border-border-subtle"
       >
         <button
           type="button"
@@ -32,10 +28,10 @@ export default function ResultsTabs() {
           aria-selected={activeTab === 'results'}
           aria-controls="panel-results"
           onClick={() => setActiveTab('results')}
-          className={`rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+          className={`border-b-2 pb-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
             activeTab === 'results'
-              ? 'bg-accent/15 text-accent'
-              : 'text-secondary hover:bg-elevated hover:text-primary'
+              ? 'border-accent text-primary'
+              : 'border-transparent text-secondary hover:text-primary'
           }`}
         >
           Results
@@ -48,10 +44,10 @@ export default function ResultsTabs() {
           aria-selected={activeTab === 'error'}
           aria-controls="panel-error"
           onClick={() => setActiveTab('error')}
-          className={`rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+          className={`border-b-2 pb-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
             activeTab === 'error'
-              ? 'bg-accent/15 text-accent'
-              : 'text-secondary hover:bg-elevated hover:text-primary'
+              ? 'border-accent text-primary'
+              : 'border-transparent text-secondary hover:text-primary'
           }`}
         >
           Error plot
@@ -64,10 +60,10 @@ export default function ResultsTabs() {
           aria-selected={activeTab === 'performance'}
           aria-controls="panel-performance"
           onClick={() => setActiveTab('performance')}
-          className={`rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+          className={`border-b-2 pb-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
             activeTab === 'performance'
-              ? 'bg-accent/15 text-accent'
-              : 'text-secondary hover:bg-elevated hover:text-primary'
+              ? 'border-accent text-primary'
+              : 'border-transparent text-secondary hover:text-primary'
           }`}
         >
           Performance
