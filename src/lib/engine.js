@@ -4,16 +4,46 @@
  * replace the imports in this file.
  */
 
-import { compute as numericalCompute } from "./numerical/compute";
-import { errorSeries as numericalErrorSeries } from "./numerical/errorSeries.js";
+import { compute as numericalCompute, computeExactDerivative } from './numerical/compute.js';
+import { errorSeries as numericalErrorSeries } from './numerical/errorSeries.js';
 import {
   analyzeError as numericalAnalyzeError,
   recommendH as numericalRecommendH,
-} from "./numerical/analyzeError.js";
+} from './numerical/analyzeError.js';
+import { evaluateReal, parseAndValidate } from './numerical/parser.js';
 
 /** @typedef {import('./contracts').MethodId} MethodId */
 /** @typedef {import('./contracts').DiffResult} DiffResult */
 /** @typedef {import('./contracts').ErrorSeriesPoint} ErrorSeriesPoint */
+
+/**
+ * Validate and compile a user function expression using the numerical engine's parser.
+ * @param {string} fnString
+ * @returns {{ ok: true, node: import('mathjs').MathNode, compiled: import('mathjs').EvalFunction } | { ok: false, error: string }}
+ */
+export function validateExpression(fnString) {
+  return parseAndValidate(fnString);
+}
+
+/**
+ * Safely evaluate a compiled expression at `xVal`, returning a finite real or error.
+ * @param {import('mathjs').EvalFunction} compiled
+ * @param {number} xVal
+ * @returns {{ ok: true, value: number } | { ok: false, error: string }}
+ */
+export function evaluateExpression(compiled, xVal) {
+  return evaluateReal(compiled, xVal);
+}
+
+/**
+ * Compute exact symbolic derivative f'(x) when available.
+ * @param {import('mathjs').MathNode} node
+ * @param {number} x
+ * @returns {number | undefined}
+ */
+export function exactDerivative(node, x) {
+  return computeExactDerivative(node, x);
+}
 
 /**
  * Compute a numerical derivative approximation for f(x) at x with step size h.

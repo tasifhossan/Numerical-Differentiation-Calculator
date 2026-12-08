@@ -1,9 +1,9 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { parse } from 'mathjs';
 import katex from 'katex';
 import { METHODS } from '@/lib/contracts';
+import { validateExpression } from '@/lib/engine';
 import { METHOD_STYLES } from '@/lib/theme';
 import { useCalcStore } from '@/store/useCalcStore';
 
@@ -65,37 +65,23 @@ export default function InputPanel() {
   const [hDraft, setHDraft] = useState(/** @type {string | null} */ (null));
   const debounceRef = useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
 
-  // Live math.js syntax & symbol validation + KaTeX rendering
+  // Live engine parser validation + KaTeX rendering
   const fnValidation = useMemo(() => {
-    const trimmed = fn.trim();
-    if (!trimmed) {
+    const parsed = validateExpression(fn);
+    if (!parsed.ok) {
       return {
         valid: false,
-        error: 'Enter an expression in terms of x (for example: sin(x) or x^3 - 2*x).',
+        error: parsed.error,
         texHtml: '',
       };
     }
 
-    try {
-      const node = parse(trimmed);
-      // Probe evaluation at x = 1 to catch undefined symbols (e.g. "y + 1")
-      const compiled = node.compile();
-      compiled.evaluate({ x: 1 });
-      const tex = node.toTex({ parenthesis: 'keep' });
-      const texHtml = katex.renderToString(`f(x) = ${tex}`, {
-        throwOnError: false,
-        displayMode: false,
-      });
-      return { valid: true, error: null, texHtml };
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Invalid mathematical expression.';
-      return {
-        valid: false,
-        error: `Syntax error: ${message}`,
-        texHtml: '',
-      };
-    }
+    const tex = parsed.node.toTex({ parenthesis: 'keep' });
+    const texHtml = katex.renderToString(`f(x) = ${tex}`, {
+      throwOnError: false,
+      displayMode: false,
+    });
+    return { valid: true, error: null, texHtml };
   }, [fn]);
 
   const scheduleHUpdate = (nextH) => {

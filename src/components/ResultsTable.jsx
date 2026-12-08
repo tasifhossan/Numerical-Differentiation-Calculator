@@ -53,42 +53,42 @@ function formatNum(val, decimals) {
 }
 
 /**
- * Determine confidence badge styling and label from relative error.
+ * Determine confidence badge styling, label, and threshold tooltip from relative error.
  * @param {number | undefined} relError
  * @param {string | undefined} error
- * @returns {{ label: string, className: string }}
+ * @returns {{ label: string, title: string, className: string } | null}
  */
 function getConfidenceBadge(relError, error) {
   if (error) {
     return {
       label: 'Error',
+      title: error,
       className:
         'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30',
     };
   }
   if (typeof relError !== 'number' || !Number.isFinite(relError)) {
-    return {
-      label: 'N/A',
-      className:
-        'bg-elevated text-muted border-border-subtle',
-    };
+    return null;
   }
-  if (relError < 1e-4) {
+  if (relError < 0.001) {
     return {
       label: 'High',
+      title: 'High confidence: relative error < 0.1%',
       className:
         'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
     };
   }
-  if (relError < 1e-1) {
+  if (relError < 0.05) {
     return {
       label: 'Moderate',
+      title: 'Moderate confidence: 0.1% <= relative error < 5%',
       className:
         'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
     };
   }
   return {
     label: 'Low',
+    title: 'Low confidence: relative error >= 5%',
     className:
       'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30',
   };
@@ -328,11 +328,21 @@ export default function ResultsTable() {
                         : '—'}
                     </td>
                     <td className="px-3.5 py-2.5 text-center">
-                      <span
-                        className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium ${badge.className}`}
-                      >
-                        {badge.label}
-                      </span>
+                      {badge ? (
+                        <span
+                          title={badge.title}
+                          className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium ${badge.className}`}
+                        >
+                          {badge.label}
+                        </span>
+                      ) : (
+                        <span
+                          title="Relative error is unavailable (exact derivative is 0 or undefined)"
+                          className="text-xs text-muted"
+                        >
+                          n/a
+                        </span>
+                      )}
                     </td>
                   </tr>
                 );

@@ -1,24 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { METHOD_MAP } from '@/lib/contracts';
+import { buildPermalink, parsePermalink } from '@/lib/permalink';
 import { useCalcStore } from '@/store/useCalcStore';
-
-/** @typedef {import('@/lib/contracts').MethodId} MethodId */
-
-/**
- * Build a URLSearchParams instance representing the core calculator state.
- * @param {{ fn: string, x: number, h: number, methods: MethodId[] }} state
- * @returns {URLSearchParams}
- */
-function buildSearchParams({ fn, x, h, methods }) {
-  const params = new URLSearchParams();
-  params.set('fn', fn);
-  params.set('x', String(x));
-  params.set('h', String(h));
-  params.set('methods', methods.join(','));
-  return params;
-}
 
 /**
  * Synchronizes calculator state (fn, x, h, methods) with URL query parameters
@@ -30,44 +14,7 @@ export default function PermalinkBar() {
 
   // Restore state from URL query string on initial mount, then keep URL synced.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    /** @type {Partial<{ fn: string, x: number, h: number, methods: MethodId[] }>} */
-    const patch = {};
-
-    const urlFn = params.get('fn');
-    if (urlFn !== null && urlFn.trim().length > 0) {
-      patch.fn = urlFn;
-    }
-
-    const urlX = params.get('x');
-    if (urlX !== null && urlX.trim() !== '') {
-      const parsedX = Number(urlX);
-      if (Number.isFinite(parsedX)) {
-        patch.x = parsedX;
-      }
-    }
-
-    const urlH = params.get('h');
-    if (urlH !== null && urlH.trim() !== '') {
-      const parsedH = Number(urlH);
-      if (Number.isFinite(parsedH) && parsedH > 0) {
-        patch.h = Math.min(1, Math.max(1e-8, parsedH));
-      }
-    }
-
-    const urlMethods = params.get('methods');
-    if (urlMethods !== null) {
-      const valid = /** @type {MethodId[]} */ (
-        urlMethods
-          .split(',')
-          .map((m) => m.trim())
-          .filter((m) => Object.prototype.hasOwnProperty.call(METHOD_MAP, m))
-      );
-      if (valid.length > 0) {
-        patch.methods = Array.from(new Set(valid));
-      }
-    }
-
+    const patch = parsePermalink(window.location.search);
     if (Object.keys(patch).length > 0) {
       useCalcStore.setState(patch);
     }
@@ -81,9 +28,14 @@ export default function PermalinkBar() {
       ) {
         return;
       }
-      const nextParams = buildSearchParams(state);
-      const nextUrl = `${window.location.pathname}?${nextParams.toString()}`;
-      window.history.replaceState(null, '', nextUrl);
+      const nextRelative = buildPermalink(state);
+      const queryIndex = nextRelative.indexOf('?');
+      const nextQuery = queryIndex >= 0 ? nextRelative.slice(queryIndex) : '';
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${nextQuery}`
+      );
     });
 
     return () => unsubscribe();
@@ -91,12 +43,14 @@ export default function PermalinkBar() {
 
   const handleCopyLink = async () => {
     const state = useCalcStore.getState();
-    const params = buildSearchParams(state);
-    const shareUrl = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+    const nextRelative = buildPermalink(state);
+    const queryIndex = nextRelative.indexOf('?');
+    const nextQuery = queryIndex >= 0 ? nextRelative.slice(queryIndex) : '';
+    const shareUrl = `${window.location.origin}${window.location.pathname}${nextQuery}`;
     window.history.replaceState(
       null,
       '',
-      `${window.location.pathname}?${params.toString()}`
+      `${window.location.pathname}${nextQuery}`
     );
 
     try {

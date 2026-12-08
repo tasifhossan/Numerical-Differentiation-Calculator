@@ -8,11 +8,15 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { derivative, parse } from 'mathjs';
 import PlotlyChart from './PlotlyChart';
 import AnimationControls from './AnimationControls';
 import { METHOD_MAP } from '@/lib/contracts';
-import { compute } from '@/lib/engine';
+import {
+  compute,
+  evaluateExpression,
+  exactDerivative,
+  validateExpression,
+} from '@/lib/engine';
 import { getMethodColor, getThemeTokens, METHOD_STYLES } from '@/lib/theme';
 import { downloadPlotlyImage } from '@/lib/exportUtils';
 import { useCalcStore } from '@/store/useCalcStore';
@@ -358,54 +362,23 @@ export default function FunctionPlot({ demoConfig } = {}) {
   );
 
   const curveData = useMemo(() => {
-    const trimmed = fn.trim();
-    if (!trimmed) {
+    const parsed = validateExpression(fn);
+    if (!parsed.ok) {
       return {
         xs: /** @type {number[]} */ ([]),
         ys: /** @type {(number | null)[]} */ ([]),
         y0: /** @type {number | null} */ (null),
         exactSlope: /** @type {number | null} */ (null),
         invalidCount: 0,
-        parseError: 'Enter a function f(x) to plot.',
+        parseError: parsed.error,
       };
     }
 
-    let node;
-    let compiled;
-    try {
-      node = parse(trimmed);
-      compiled = node.compile();
-    } catch (err) {
-      return {
-        xs: /** @type {number[]} */ ([]),
-        ys: /** @type {(number | null)[]} */ ([]),
-        y0: /** @type {number | null} */ (null),
-        exactSlope: /** @type {number | null} */ (null),
-        invalidCount: 0,
-        parseError:
-          err instanceof Error ? err.message : 'Invalid function expression.',
-      };
-    }
+    const y0Eval = evaluateExpression(parsed.compiled, x);
+    const y0 = y0Eval.ok ? y0Eval.value : null;
 
-    let y0 = /** @type {number | null} */ (null);
-    try {
-      const rawY0 = compiled.evaluate({ x });
-      const numY0 = typeof rawY0 === 'number' ? rawY0 : Number(rawY0);
-      if (Number.isFinite(numY0)) y0 = numY0;
-    } catch {
-      y0 = null;
-    }
-
-    let exactSlope = /** @type {number | null} */ (null);
-    try {
-      const derivNode = derivative(node, 'x');
-      const rawSlope = derivNode.evaluate({ x });
-      const numSlope =
-        typeof rawSlope === 'number' ? rawSlope : Number(rawSlope);
-      if (Number.isFinite(numSlope)) exactSlope = numSlope;
-    } catch {
-      exactSlope = null;
-    }
+    const exactVal = exactDerivative(parsed.node, x);
+    const exactSlope = exactVal !== undefined ? exactVal : null;
 
     const [xMin, xMax] = activeRange;
     const step = (xMax - xMin) / (SAMPLE_COUNT - 1);
@@ -418,16 +391,10 @@ export default function FunctionPlot({ demoConfig } = {}) {
     for (let i = 0; i < SAMPLE_COUNT; i += 1) {
       const xi = xMin + i * step;
       xs.push(xi);
-      try {
-        const raw = compiled.evaluate({ x: xi });
-        const num = typeof raw === 'number' ? raw : Number(raw);
-        if (Number.isFinite(num)) {
-          ys.push(num);
-        } else {
-          ys.push(null);
-          invalidCount += 1;
-        }
-      } catch {
+      const ptEval = evaluateExpression(parsed.compiled, xi);
+      if (ptEval.ok) {
+        ys.push(ptEval.value);
+      } else {
         ys.push(null);
         invalidCount += 1;
       }

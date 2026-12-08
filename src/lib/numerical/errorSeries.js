@@ -8,7 +8,9 @@
  * The UI keeps using { h, absError }; the analysis uses rawError.
  */
 
-import { compute } from "./compute.js";
+import { computeExactDerivative } from "./compute.js";
+import { runMethod } from "./methods.js";
+import { evaluateReal, parseAndValidate } from "./parser.js";
 import { clampForLog } from "./errorAnalysis.js";
 
 const DEFAULT_COUNT = 53; // 53 points -> h = 10^(-k/4), k = 4..56
@@ -64,6 +66,22 @@ export function errorSeries(fnString, x, method, count = DEFAULT_COUNT) {
     return [];
   }
 
+  const parsed = parseAndValidate(fnString);
+  if (!parsed.ok) {
+    return [];
+  }
+
+  const centerEval = evaluateReal(parsed.compiled, x);
+  if (!centerEval.ok) {
+    return [];
+  }
+
+  // Compute exact derivative once per series call instead of per h
+  const exact = computeExactDerivative(parsed.node, x);
+  if (exact === undefined) {
+    return [];
+  }
+
   if (!Number.isInteger(count) || count < 2) {
     count = DEFAULT_COUNT;
   }
@@ -81,20 +99,18 @@ export function errorSeries(fnString, x, method, count = DEFAULT_COUNT) {
       continue;
     }
 
-    const result = compute(fnString, x, h, method);
+    const methodResult = runMethod(parsed.compiled, x, h, /** @type {import('@/lib/contracts').MethodId} */ (method));
 
-    if (
-      !result.error &&
-      typeof result.absError === "number" &&
-      Number.isFinite(result.absError) &&
-      result.absError >= 0
-    ) {
-      series.push({
-        h,
-        // Exact zeros would vanish on a log axis -> clamp (display only).
-        absError: clampForLog(result.absError),
-        rawError: result.absError,
-      });
+    if (methodResult.ok) {
+      const rawError = Math.abs(methodResult.value - exact);
+      if (Number.isFinite(rawError) && rawError >= 0) {
+        series.push({
+          h,
+          // Exact zeros would vanish on a log axis -> clamp (display only).
+          absError: clampForLog(rawError),
+          rawError,
+        });
+      }
     }
   }
 

@@ -12,6 +12,58 @@ import { runMethod } from './methods.js';
 /** @typedef {import('@/lib/contracts').MethodId} MethodId */
 /** @typedef {import('@/lib/contracts').DiffResult} DiffResult */
 
+const MAX_CACHE_SIZE = 20;
+
+/**
+ * Small FIFO cache keyed by fnString storing parseAndValidate result,
+ * symbolic derivative node, and compiled derivative evaluator.
+ * @type {Map<string, {
+ *   parsed: ReturnType<typeof parseAndValidate>,
+ *   derivNode: import('mathjs').MathNode | null,
+ *   derivCompiled: import('mathjs').EvalFunction | null,
+ * }>}
+ */
+const fnCache = new Map();
+
+/**
+ * Retrieve or compute cached parse + symbolic derivative artifacts for `fnString`.
+ * Evicts the oldest entry when exceeding MAX_CACHE_SIZE.
+ *
+ * @param {string} fnString
+ */
+function getCachedFn(fnString) {
+  const cached = fnCache.get(fnString);
+  if (cached) {
+    return cached;
+  }
+
+  const parsed = parseAndValidate(fnString);
+  let derivNode = /** @type {import('mathjs').MathNode | null} */ (null);
+  let derivCompiled = /** @type {import('mathjs').EvalFunction | null} */ (
+    null
+  );
+
+  if (parsed.ok) {
+    try {
+      derivNode = derivative(parsed.node, 'x');
+      derivCompiled = derivNode.compile();
+    } catch {
+      derivNode = null;
+      derivCompiled = null;
+    }
+  }
+
+  const entry = { parsed, derivNode, derivCompiled };
+  if (fnCache.size >= MAX_CACHE_SIZE) {
+    const oldestKey = fnCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      fnCache.delete(oldestKey);
+    }
+  }
+  fnCache.set(fnString, entry);
+  return entry;
+}
+
 /**
  * Compute the exact analytical derivative f'(x) symbolically via math.derivative.
  * Falls back to `undefined` when symbolic differentiation or real evaluation
@@ -25,6 +77,23 @@ export function computeExactDerivative(node, x) {
   try {
     const derivNode = derivative(node, 'x');
     const raw = derivNode.evaluate({ x });
+    const real = toFiniteReal(raw);
+    return real.ok ? real.value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Evaluate a pre-compiled symbolic derivative at `x`.
+ * @param {import('mathjs').EvalFunction | null} derivCompiled
+ * @param {number} x
+ * @returns {number | undefined}
+ */
+function evaluateCompiledDerivative(derivCompiled, x) {
+  if (!derivCompiled) return undefined;
+  try {
+    const raw = derivCompiled.evaluate({ x });
     const real = toFiniteReal(raw);
     return real.ok ? real.value : undefined;
   } catch {
@@ -109,7 +178,7 @@ export function compute(fnString, x, h, method) {
     );
   }
 
-  const parsed = parseAndValidate(fnString);
+  const { parsed, derivCompiled } = getCachedFn(fnString);
   if (!parsed.ok) {
     return failureResult(method, x, h, parsed.error);
   }
@@ -124,7 +193,7 @@ export function compute(fnString, x, h, method) {
     );
   }
 
-  const exact = computeExactDerivative(parsed.node, x);
+  const exact = evaluateCompiledDerivative(derivCompiled, x);
   const methodResult = runMethod(parsed.compiled, x, h, method);
 
   if (!methodResult.ok) {

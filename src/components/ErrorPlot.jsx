@@ -1,10 +1,9 @@
 'use client';
 
-import { useMemo, useRef, useSyncExternalStore } from 'react';
-import { derivative, parse } from 'mathjs';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import PlotlyChart from './PlotlyChart';
 import { METHOD_MAP } from '@/lib/contracts';
-import { errorSeries } from '@/lib/engine';
+import { analyzeError } from '@/lib/engine';
 import {
   downloadCsv,
   downloadJson,
@@ -40,71 +39,38 @@ function getServerThemeSnapshot() {
 }
 
 /**
- * Estimate higher-order Taylor truncation bound parameters (C, p) for a method
- * using exact symbolic derivatives f''(x0) or f'''(x0) via math.js.
- *
- * @param {string} fnString
- * @param {number} x0
- * @returns {{ d2: number | null, d3: number | null }}
+ * Format a positive step size or error value in scientific notation.
+ * @param {number | null | undefined} val
+ * @returns {string}
  */
-function estimateHigherDerivatives(fnString, x0) {
-  try {
-    const node = parse(fnString.trim());
-    const d1 = derivative(node, 'x');
-    const d2Node = derivative(d1, 'x');
-    const d3Node = derivative(d2Node, 'x');
-
-    const raw2 = d2Node.evaluate({ x: x0 });
-    const num2 = typeof raw2 === 'number' ? raw2 : Number(raw2);
-    const d2 = Number.isFinite(num2) ? Math.abs(num2) : null;
-
-    const raw3 = d3Node.evaluate({ x: x0 });
-    const num3 = typeof raw3 === 'number' ? raw3 : Number(raw3);
-    const d3 = Number.isFinite(num3) ? Math.abs(num3) : null;
-
-    return { d2, d3 };
-  } catch {
-    return { d2: null, d3: null };
-  }
+function fmtSci(val) {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return '—';
+  return val.toExponential(2);
 }
 
 /**
- * Return theoretical truncation bound coefficient C and order p for a method.
- * @param {import('@/lib/contracts').MethodId} methodId
- * @param {{ d2: number | null, d3: number | null }} derivs
- * @returns {{ C: number, p: number } | null}
+ * Clamp a positive number for log-axis plotting, returning null when missing.
+ * @param {number | null | undefined} val
+ * @returns {number | null}
  */
-function getMethodBound(methodId, derivs) {
-  if (methodId === 'forward' || methodId === 'backward' || methodId === 'div1') {
-    if (derivs.d2 !== null && derivs.d2 > 0) {
-      return { C: derivs.d2 / 2, p: 1 };
-    }
-    return null;
-  }
-  if (methodId === 'central') {
-    if (derivs.d3 !== null && derivs.d3 > 0) {
-      return { C: derivs.d3 / 6, p: 2 };
-    }
-    return null;
-  }
-  if (methodId === 'div2') {
-    if (derivs.d3 !== null && derivs.d3 > 0) {
-      return { C: derivs.d3 / 3, p: 2 };
-    }
-    return null;
-  }
-  return null;
+function toLogValue(val) {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return null;
+  return Math.max(MIN_PLOT_ERR, val);
 }
 
 /**
- * Log-log plot of absolute error vs. step size h (1e-1 to 1e-14),
- * showing O(h) and O(h^2) reference slopes and the recommended step size.
+ * Log-log error convergence plot powered by `analyzeError(fn, x, method)`.
+ * Displays measured error, theoretical error model (truncation + round-off),
+ * optional truncation/round-off decomposition, O(h)/O(h^2) reference slopes,
+ * theoretical & empirical h* markers, Recommended step size cards, and warnings.
  * @returns {import('react').JSX.Element}
  */
 export default function ErrorPlot() {
   const fn = useCalcStore((s) => s.fn);
   const x = useCalcStore((s) => s.x);
   const methods = useCalcStore((s) => s.methods);
+
+  const [showDecomposition, setShowDecomposition] = useState(false);
 
   const theme = useSyncExternalStore(
     subscribeTheme,
@@ -114,53 +80,56 @@ export default function ErrorPlot() {
   const tokens = getThemeTokens(theme);
   const graphDivRef = useRef(/** @type {HTMLElement | null} */ (null));
 
-  const { traces, recommended, hasData, rawSeriesByMethod } = useMemo(() => {
+  // Call analyzeError once per selected method (memoized on fn, x, methods)
+  const analyses = useMemo(() => {
+    return methods.map((methodId) => ({
+      methodId,
+      analysis: analyzeError(fn, x, methodId),
+    }));
+  }, [fn, x, methods]);
+
+  const { traces, markers, hasData, allWarnings } = useMemo(() => {
     /** @type {Record<string, unknown>[]} */
     const list = [];
-    /** @type {Record<string, import('@/lib/contracts').ErrorSeriesPoint[]>} */
-    const seriesMap = {};
-    let bestH = /** @type {number | null} */ (null);
-    let bestErr = Infinity;
-    let bestMethod = /** @type {import('@/lib/contracts').MethodId | null} */ (
-      null
-    );
+    /** @type {Array<{ methodId: import('@/lib/contracts').MethodId, color: string, hTheory: number | null, hEmpirical: number | null }>} */
+    const markerList = [];
+    /** @type {Array<{ methodId: import('@/lib/contracts').MethodId, message: string }>} */
+    const warningList = [];
+
     let anchorErr = 0;
-    const higherDerivs = estimateHigherDerivatives(fn, x);
+    let anyPoints = false;
 
-    for (const methodId of methods) {
-      const series = errorSeries(fn, x, methodId);
-      if (series.length === 0) continue;
-      seriesMap[methodId] = series;
-
+    for (const { methodId, analysis } of analyses) {
       const meta = METHOD_MAP[methodId];
       const style = METHOD_STYLES[methodId];
       const color = getMethodColor(methodId, theme);
 
-      const hs = [];
-      const errs = [];
-
-      for (const pt of series) {
-        hs.push(pt.h);
-        const clampedErr = Math.max(MIN_PLOT_ERR, pt.absError);
-        errs.push(clampedErr);
-
-        if (pt.absError < bestErr) {
-          bestErr = pt.absError;
-          bestH = pt.h;
-          bestMethod = methodId;
+      if (Array.isArray(analysis.warnings)) {
+        for (const msg of analysis.warnings) {
+          warningList.push({ methodId, message: msg });
         }
       }
 
-      if (errs[0] > anchorErr) {
-        anchorErr = errs[0];
+      const pts = Array.isArray(analysis.points) ? analysis.points : [];
+      if (pts.length === 0) continue;
+      anyPoints = true;
+
+      const hs = pts.map((p) => p.h);
+      const measuredYs = pts.map((p) => toLogValue(p.measured));
+
+      const firstValid = measuredYs.find((v) => v !== null);
+      if (firstValid !== undefined && firstValid !== null && firstValid > anchorErr) {
+        anchorErr = firstValid;
       }
 
+      // 1. Measured error curve
       list.push({
         type: 'scatter',
         mode: 'lines+markers',
-        name: `${meta.shortName} (${meta.order})`,
+        name: `${meta.shortName} measured`,
         x: hs,
-        y: errs,
+        y: measuredYs,
+        connectgaps: false,
         line: {
           color,
           width: 2,
@@ -170,47 +139,104 @@ export default function ErrorPlot() {
           color,
           size: 4,
         },
-        hovertemplate: `${meta.shortName}<br>h = %{x:.3e}<br>|err| = %{y:.3e}<extra></extra>`,
+        hovertemplate: `${meta.shortName} measured<br>h = %{x:.3e}<br>|err| = %{y:.3e}<extra></extra>`,
       });
 
-      // Theoretical Taylor truncation bound C * h^p for this method
-      const bound = getMethodBound(methodId, higherDerivs);
-      if (bound) {
-        const boundHs = [];
-        const boundErrs = [];
-        for (const hVal of hs) {
-          const val = bound.C * Math.pow(hVal, bound.p);
-          if (val >= MIN_PLOT_ERR) {
-            boundHs.push(hVal);
-            boundErrs.push(val);
-          }
-        }
-        if (boundHs.length >= 2) {
+      // 2. Theoretical error model (truncation + round-off) from points.bound
+      const boundPairs = pts
+        .map((p) => ({ h: p.h, y: toLogValue(p.bound) }))
+        .filter((pair) => pair.y !== null);
+
+      if (boundPairs.length >= 2) {
+        list.push({
+          type: 'scatter',
+          mode: 'lines',
+          name: `${meta.shortName} model (truncation + round-off)`,
+          x: boundPairs.map((p) => p.h),
+          y: boundPairs.map((p) => p.y),
+          line: {
+            color,
+            width: 1.75,
+            dash: 'dash',
+          },
+          opacity: 0.75,
+          hovertemplate: `${meta.shortName} Theoretical error model<br>h = %{x:.3e}<br>bound = %{y:.3e}<extra></extra>`,
+        });
+      }
+
+      // 3. Optional decomposition: truncation and round-off thin lines
+      if (showDecomposition) {
+        const truncPairs = pts
+          .map((p) => ({ h: p.h, y: toLogValue(p.truncation) }))
+          .filter((pair) => pair.y !== null);
+
+        if (truncPairs.length >= 2) {
           list.push({
             type: 'scatter',
             mode: 'lines',
-            name: `${meta.shortName} bound (${bound.C.toExponential(1)}·h^${bound.p})`,
-            x: boundHs,
-            y: boundErrs,
-            opacity: 0.6,
+            name: `${meta.shortName} truncation`,
+            x: truncPairs.map((p) => p.h),
+            y: truncPairs.map((p) => p.y),
             line: {
               color,
-              width: 1.5,
+              width: 1.25,
               dash: 'dot',
             },
-            hovertemplate: `${meta.shortName} bound<br>C·h^${bound.p} = %{y:.3e}<extra></extra>`,
+            opacity: 0.65,
+            hovertemplate: `${meta.shortName} truncation<br>h = %{x:.3e}<br>err = %{y:.3e}<extra></extra>`,
+          });
+        }
+
+        const roundPairs = pts
+          .map((p) => ({ h: p.h, y: toLogValue(p.roundoff) }))
+          .filter((pair) => pair.y !== null);
+
+        if (roundPairs.length >= 2) {
+          list.push({
+            type: 'scatter',
+            mode: 'lines',
+            name: `${meta.shortName} round-off`,
+            x: roundPairs.map((p) => p.h),
+            y: roundPairs.map((p) => p.y),
+            line: {
+              color,
+              width: 1.25,
+              dash: 'dashdot',
+            },
+            opacity: 0.65,
+            hovertemplate: `${meta.shortName} round-off<br>h = %{x:.3e}<br>err = %{y:.3e}<extra></extra>`,
           });
         }
       }
+
+      const hTheory =
+        typeof analysis.hOptTheory?.h === 'number' &&
+        Number.isFinite(analysis.hOptTheory.h) &&
+        analysis.hOptTheory.h > 0
+          ? analysis.hOptTheory.h
+          : null;
+
+      const hEmpirical =
+        typeof analysis.hOptEmpirical?.robustH === 'number' &&
+        Number.isFinite(analysis.hOptEmpirical.robustH) &&
+        analysis.hOptEmpirical.robustH > 0
+          ? analysis.hOptEmpirical.robustH
+          : null;
+
+      if (hTheory !== null || hEmpirical !== null) {
+        markerList.push({
+          methodId,
+          color,
+          hTheory,
+          hEmpirical,
+        });
+      }
     }
 
-    const validData = list.length > 0;
-
-    // Add dashed reference lines of slope 1 (O(h)) and slope 2 (O(h^2))
-    if (validData) {
+    // 4. Reference slope lines O(h) and O(h^2)
+    if (anyPoints) {
       const refH = [1e-6, 1e-1];
       const topAnchor = anchorErr > 0 ? anchorErr : 1e-1;
-      // Scale C1 and C2 so the reference lines sit cleanly near the truncation region
       const c1 = topAnchor / 1e-1;
       const c2 = (topAnchor * 0.25) / 1e-2;
 
@@ -245,14 +271,11 @@ export default function ErrorPlot() {
 
     return {
       traces: list,
-      recommended:
-        bestH !== null && bestMethod !== null
-          ? { h: bestH, absError: bestErr, method: bestMethod }
-          : null,
-      hasData: validData,
-      rawSeriesByMethod: seriesMap,
+      markers: markerList,
+      hasData: anyPoints,
+      allWarnings: warningList,
     };
-  }, [fn, x, methods, theme, tokens]);
+  }, [analyses, showDecomposition, theme, tokens]);
 
   const layout = useMemo(() => {
     /** @type {Record<string, unknown>[]} */
@@ -260,42 +283,75 @@ export default function ErrorPlot() {
     /** @type {Record<string, unknown>[]} */
     const annotations = [];
 
-    if (recommended) {
-      shapes.push({
-        type: 'line',
-        x0: recommended.h,
-        x1: recommended.h,
-        y0: 0,
-        y1: 1,
-        xref: 'x',
-        yref: 'paper',
-        line: {
-          color: tokens.accentPrimary,
-          width: 1.75,
-          dash: 'dash',
-        },
-      });
+    markers.forEach((m, idx) => {
+      const meta = METHOD_MAP[m.methodId];
+      const yOffset = 1 - idx * 0.09;
 
-      annotations.push({
-        x: Math.log10(recommended.h),
-        y: 1,
-        xref: 'x',
-        yref: 'paper',
-        text: `Recommended h* ≈ ${recommended.h.toExponential(1)}`,
-        showarrow: false,
-        yanchor: 'bottom',
-        font: {
-          size: 11,
-          color: tokens.accentPrimary,
-        },
-        bgcolor: tokens.plotBg,
-      });
-    }
+      if (m.hTheory !== null) {
+        shapes.push({
+          type: 'line',
+          x0: m.hTheory,
+          x1: m.hTheory,
+          y0: 0,
+          y1: 1,
+          xref: 'x',
+          yref: 'paper',
+          line: {
+            color: m.color,
+            width: 1.5,
+            dash: 'dash',
+          },
+        });
+
+        annotations.push({
+          x: Math.log10(m.hTheory),
+          y: yOffset,
+          xref: 'x',
+          yref: 'paper',
+          text: `${meta.shortName} h* theory`,
+          showarrow: false,
+          yanchor: 'top',
+          xanchor: 'left',
+          font: { size: 10, color: m.color },
+          bgcolor: tokens.plotBg,
+        });
+      }
+
+      if (m.hEmpirical !== null) {
+        shapes.push({
+          type: 'line',
+          x0: m.hEmpirical,
+          x1: m.hEmpirical,
+          y0: 0,
+          y1: 1,
+          xref: 'x',
+          yref: 'paper',
+          line: {
+            color: m.color,
+            width: 1.5,
+            dash: 'dashdot',
+          },
+        });
+
+        annotations.push({
+          x: Math.log10(m.hEmpirical),
+          y: Math.max(0.1, yOffset - 0.05),
+          xref: 'x',
+          yref: 'paper',
+          text: `${meta.shortName} h* emp`,
+          showarrow: false,
+          yanchor: 'top',
+          xanchor: 'right',
+          font: { size: 10, color: m.color },
+          bgcolor: tokens.plotBg,
+        });
+      }
+    });
 
     return {
       autosize: true,
-      height: 340,
-      margin: { l: 64, r: 20, t: 32, b: 52 },
+      height: 360,
+      margin: { l: 64, r: 20, t: 28, b: 54 },
       paper_bgcolor: tokens.plotBg,
       plot_bgcolor: tokens.plotBg,
       font: {
@@ -318,50 +374,74 @@ export default function ErrorPlot() {
       },
       legend: {
         orientation: 'h',
-        y: -0.24,
+        y: -0.25,
         x: 0,
       },
       shapes,
       annotations,
       hovermode: 'closest',
     };
-  }, [recommended, tokens]);
+  }, [markers, tokens]);
 
   const handleExportCsv = () => {
-    const headers = ['method', 'h', 'absError'];
+    const headers = [
+      'method',
+      'h',
+      'measured',
+      'rawError',
+      'truncation',
+      'roundoff',
+      'bound',
+    ];
     /** @type {Array<Array<unknown>>} */
     const rows = [];
-    for (const [methodId, pts] of Object.entries(rawSeriesByMethod)) {
-      for (const pt of pts) {
-        rows.push([methodId, pt.h, pt.absError]);
+    for (const { methodId, analysis } of analyses) {
+      for (const pt of analysis.points ?? []) {
+        rows.push([
+          methodId,
+          pt.h,
+          pt.measured,
+          pt.rawError,
+          pt.truncation ?? '',
+          pt.roundoff ?? '',
+          pt.bound ?? '',
+        ]);
       }
     }
-    downloadCsv(headers, rows, 'error-series.csv');
+    downloadCsv(headers, rows, 'error-analysis-series.csv');
   };
 
   const handleExportJson = () => {
     downloadJson(
-      { fn, x, recommended, series: rawSeriesByMethod },
-      'error-series.json'
+      {
+        fn,
+        x,
+        analyses: analyses.map(({ analysis }) => analysis),
+      },
+      'error-analysis-series.json'
     );
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
+      {/* Controls & Export Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted">
           Log-log convergence from <span className="font-mono">h = 1e-1</span>{' '}
-          to <span className="font-mono">1e-14</span> (truncation vs. round-off
-          V-curve).
+          to <span className="font-mono">1e-14</span> with theoretical error
+          model (truncation + round-off).
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
-          {recommended && (
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-accent/30 bg-accent/10 px-2.5 py-1 font-mono text-xs font-medium text-accent">
-              Recommended h*: {recommended.h.toExponential(2)} (
-              {METHOD_MAP[recommended.method].shortName})
-            </span>
-          )}
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border-subtle bg-elevated px-2.5 py-1 text-xs font-medium text-primary">
+            <input
+              type="checkbox"
+              checked={showDecomposition}
+              onChange={(e) => setShowDecomposition(e.target.checked)}
+              className="h-3.5 w-3.5 cursor-pointer accent-[var(--accent-primary)]"
+            />
+            Show decomposition
+          </label>
 
           <button
             type="button"
@@ -409,11 +489,12 @@ export default function ErrorPlot() {
         </div>
       </div>
 
+      {/* Main Plot or Friendly Empty State */}
       {!hasData ? (
-        <div className="flex h-[340px] items-center justify-center rounded-lg border border-border-subtle bg-elevated/50 p-6 text-center text-sm text-muted">
+        <div className="flex h-[320px] items-center justify-center rounded-lg border border-border-subtle bg-elevated/50 p-6 text-center text-sm text-muted">
           {methods.length === 0
             ? 'Select at least one method to view the error convergence plot.'
-            : 'Exact symbolic derivative is unavailable or function is invalid, so error series cannot be plotted.'}
+            : 'No error data: the exact derivative is not available for this function at this point.'}
         </div>
       ) : (
         <div className="overflow-hidden rounded-lg border border-border-subtle">
@@ -426,7 +507,7 @@ export default function ErrorPlot() {
               modeBarButtonsToRemove: ['lasso2d', 'select2d'],
             }}
             useResizeHandler
-            style={{ width: '100%', height: '340px' }}
+            style={{ width: '100%', height: '360px' }}
             onInitialized={(_, gd) => {
               graphDivRef.current = gd;
             }}
@@ -435,6 +516,110 @@ export default function ErrorPlot() {
             }}
           />
         </div>
+      )}
+
+      {/* Recommended Step Size Card */}
+      {analyses.length > 0 && (
+        <div className="rounded-lg border border-border-subtle bg-elevated/50 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
+              Recommended step size
+            </h3>
+            <span className="text-[11px] text-muted">
+              Dashed: theoretical h* &middot; Dash-dot: empirical h*
+            </span>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {analyses.map(({ methodId, analysis }) => {
+              const meta = METHOD_MAP[methodId];
+              const color = getMethodColor(methodId, theme);
+              const { order, hOptTheory, hOptEmpirical } = analysis;
+
+              const hasSlope =
+                order &&
+                typeof order.slope === 'number' &&
+                Number.isFinite(order.slope);
+
+              return (
+                <div
+                  key={methodId}
+                  className="rounded-lg border border-border-subtle bg-surface p-3 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="inline-block h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: color }}
+                        aria-hidden="true"
+                      />
+                      <span className="text-sm font-semibold text-primary">
+                        {meta.shortName}
+                      </span>
+                    </div>
+
+                    {hasSlope ? (
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                          order.ok
+                            ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        }`}
+                      >
+                        observed {order.slope.toFixed(2)} vs expected{' '}
+                        {order.expected}
+                      </span>
+                    ) : (
+                      <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                        {order?.reason || 'Order unavailable'}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 font-mono text-xs">
+                    <div>
+                      <span className="text-muted">Theoretical h*: </span>
+                      <span className="text-primary">
+                        {fmtSci(hOptTheory?.h)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted">Empirical h*: </span>
+                      <span className="text-primary">
+                        {fmtSci(hOptEmpirical?.robustH)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {hOptTheory?.source && (
+                    <p className="text-[11px] text-muted">
+                      Source: {hOptTheory.source}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Collapsible Warnings List */}
+      {allWarnings.length > 0 && (
+        <details className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200">
+          <summary className="cursor-pointer font-semibold select-none">
+            Analysis warnings ({allWarnings.length})
+          </summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {allWarnings.map((w, idx) => (
+              <li key={`${w.methodId}-${idx}`}>
+                <strong className="font-medium">
+                  {METHOD_MAP[w.methodId].shortName}:
+                </strong>{' '}
+                {w.message}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

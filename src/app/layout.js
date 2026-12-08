@@ -48,7 +48,10 @@ export default function RootLayout({ children }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="min-h-full flex flex-col bg-canvas text-primary">
+      <body
+        suppressHydrationWarning
+        className="min-h-full flex flex-col bg-canvas text-primary"
+      >
         <Header />
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
           {children}
