@@ -6,7 +6,7 @@
  */
 
 import { derivative } from 'mathjs';
-import { parseAndValidate, toFiniteReal } from './parser.js';
+import { evaluateReal, parseAndValidate, toFiniteReal } from './parser.js';
 import { runMethod } from './methods.js';
 
 /** @typedef {import('@/lib/contracts').MethodId} MethodId */
@@ -112,6 +112,16 @@ export function compute(fnString, x, h, method) {
   const parsed = parseAndValidate(fnString);
   if (!parsed.ok) {
     return failureResult(method, x, h, parsed.error);
+  }
+
+  const centerEval = evaluateReal(parsed.compiled, x);
+  if (!centerEval.ok) {
+    return failureResult(
+      method,
+      x,
+      h,
+      `Function is undefined at the evaluation point x = ${x}: ${centerEval.error}`
+    );
   }
 
   const exact = computeExactDerivative(parsed.node, x);

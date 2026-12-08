@@ -144,6 +144,27 @@ describe('compute() — discontinuities, complex values, and non-finite results'
     expect(resLnNeg.error).toMatch(/complex/i);
     expect(Number.isNaN(resLnNeg.value)).toBe(true);
   });
+
+  it('rejects 1/x at x = 0 (h = 0.01) across all five methods including central', () => {
+    for (const method of ALL_METHODS) {
+      const res = compute('1/x', 0, 0.01, method);
+      expect(res.error).toBeTruthy();
+      expect(Number.isNaN(res.value)).toBe(true);
+    }
+  });
+
+  it('allows abs(x) at x = 0 with central (defined, just not differentiable)', () => {
+    const res = compute('abs(x)', 0, 0.1, 'central');
+    expect(res.error).toBeUndefined();
+    expect(res.value).toBe(0);
+    expect(res.exact).toBeUndefined();
+  });
+
+  it('returns an error for ln(x) at x = -1 with central', () => {
+    const res = compute('ln(x)', -1, 0.1, 'central');
+    expect(res.error).toBeTruthy();
+    expect(Number.isNaN(res.value)).toBe(true);
+  });
 });
 
 describe('compute() — input validation and symbol/function whitelist', () => {
