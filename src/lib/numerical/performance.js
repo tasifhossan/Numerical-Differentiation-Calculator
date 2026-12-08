@@ -5,6 +5,7 @@
 
 import { compute } from './compute.js';
 import { analyzeError } from './analyzeError.js';
+import { listMethods } from './registry.js';
 
 /** @typedef {import('@/lib/contracts').MethodId} MethodId */
 
@@ -183,7 +184,7 @@ export function benchmarkMethods(examples, options = {}) {
       : 0.01;
 
   const methods = /** @type {MethodId[]} */ (
-    options.methods ?? ['forward', 'backward', 'central', 'div1', 'div2']
+    options.methods ?? listMethods().map((m) => m.id)
   );
 
   /** @type {Array<{ id: string, title: string, reason: string }>} */

@@ -11,39 +11,21 @@
 import { computeExactDerivative } from "./compute.js";
 import { runMethod } from "./methods.js";
 import { evaluateReal, parseAndValidate } from "./parser.js";
+import { getMethod } from "./registry.js";
 import { clampForLog } from "./errorAnalysis.js";
 
 const DEFAULT_COUNT = 53; // 53 points -> h = 10^(-k/4), k = 4..56
 
-const VALID_METHODS = ["forward", "backward", "central", "div1", "div2"];
-
 /**
- * Check whether the required stencil points
+ * Check whether the required stencil points for a registered method
  * are distinguishable in floating-point arithmetic.
  */
 function hasValidStencil(x, h, method) {
-  const xp = x + h;
-  const xm = x - h;
-
-  if (method === "forward" || method === "div1") {
-    return Number.isFinite(xp) && xp !== x;
-  }
-
-  if (method === "backward") {
-    return Number.isFinite(xm) && xm !== x;
-  }
-
-  if (method === "central") {
-    return Number.isFinite(xp) && Number.isFinite(xm) && xp !== x && xm !== x;
-  }
-
-  if (method === "div2") {
-    const x2 = x + 2 * h;
-
-    return Number.isFinite(xp) && Number.isFinite(x2) && xp !== x && x2 !== xp;
-  }
-
-  return false;
+  const def = getMethod(method);
+  if (!def) return false;
+  const coords = def.stencil.map((offset) => x + offset * h);
+  if (!coords.every(Number.isFinite)) return false;
+  return new Set(coords).size === coords.length;
 }
 
 /**
@@ -61,7 +43,7 @@ export function errorSeries(fnString, x, method, count = DEFAULT_COUNT) {
     !fnString.trim() ||
     typeof x !== "number" ||
     !Number.isFinite(x) ||
-    !VALID_METHODS.includes(method)
+    !getMethod(method)
   ) {
     return [];
   }

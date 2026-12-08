@@ -13,6 +13,7 @@
  */
 
 import { evaluateReal } from './parser.js';
+import { getMethod } from './registry.js';
 
 /** @typedef {import('@/lib/contracts').MethodId} MethodId */
 /** @typedef {import('@/lib/contracts').SamplePoint} SamplePoint */
@@ -59,71 +60,17 @@ function evaluateStencil(compiled, stencil) {
 }
 
 /**
- * Stencil definitions and derivative formulas for all five supported methods.
- * @type {Record<MethodId, { getStencil: (x: number, h: number) => Array<{ x: number, label: string }>, computeValue: (ys: number[], h: number) => number }>}
- */
-const METHOD_SOLVERS = {
-  forward: {
-    getStencil: (x, h) => [
-      { x, label: 'x0' },
-      { x: x + h, label: 'x0 + h' },
-    ],
-    computeValue: ([y0, y1], h) => (y1 - y0) / h,
-  },
-
-  backward: {
-    getStencil: (x, h) => [
-      { x: x - h, label: 'x0 - h' },
-      { x, label: 'x0' },
-    ],
-    computeValue: ([ym, y0], h) => (y0 - ym) / h,
-  },
-
-  central: {
-    getStencil: (x, h) => [
-      { x: x - h, label: 'x0 - h' },
-      { x: x + h, label: 'x0 + h' },
-    ],
-    computeValue: ([ym, yp], h) => (yp - ym) / (2 * h),
-  },
-
-  div1: {
-    getStencil: (x, h) => [
-      { x, label: 'x0' },
-      { x: x + h, label: 'x1 = x0 + h' },
-    ],
-    computeValue: ([y0, y1], h) => (y1 - y0) / h,
-  },
-
-  div2: {
-    getStencil: (x, h) => [
-      { x, label: 'x0' },
-      { x: x + h, label: 'x1 = x0 + h' },
-      { x: x + 2 * h, label: 'x2 = x0 + 2h' },
-    ],
-    computeValue: ([y0, y1, y2], h) => {
-      const f01 = (y1 - y0) / h;
-      const f12 = (y2 - y1) / h;
-      const f012 = (f12 - f01) / (2 * h);
-      // Derivative of Newton's 2nd-order interpolating polynomial at x0:
-      // P2'(x0) = f[x0, x1] - h * f[x0, x1, x2]
-      return f01 - h * f012;
-    },
-  },
-};
-
-/**
- * Evaluate a single differentiation method on a compiled expression.
+ * Evaluate a single differentiation method on a compiled expression using the registry.
  *
  * @param {import('mathjs').EvalFunction} compiled
  * @param {number} x
  * @param {number} h
- * @param {MethodId} method
+ * @param {MethodId | string} method
  * @returns {{ ok: true, value: number, samplePoints: SamplePoint[] } | { ok: false, samplePoints: SamplePoint[], error: string }}
  */
 export function runMethod(compiled, x, h, method) {
-  const solver = METHOD_SOLVERS[method];
-  if (!solver) {
+  const def = getMethod(method);
+  if (!def) {
     return {
       ok: false,
       samplePoints: [],
@@ -131,7 +78,14 @@ export function runMethod(compiled, x, h, method) {
     };
   }
 
-  const stencilResult = evaluateStencil(compiled, solver.getStencil(x, h));
+  const stencil = def.stencil.map((offset, idx) => ({
+    x: x + offset * h,
+    label:
+      def.stencilLabels?.[idx] ??
+      (offset === 0 ? 'x0' : `x0 ${offset > 0 ? '+' : '-'} ${Math.abs(offset)}h`),
+  }));
+
+  const stencilResult = evaluateStencil(compiled, stencil);
   if (!stencilResult.ok) {
     return {
       ok: false,
@@ -140,7 +94,28 @@ export function runMethod(compiled, x, h, method) {
     };
   }
 
-  const value = solver.computeValue(stencilResult.ys, h);
+  // Provide exact pre-evaluated ys by coordinate lookup so def.evaluate
+  // runs without re-evaluating math.js for already-checked stencil points.
+  const yByOffset = new Map(def.stencil.map((off, i) => [x + off * h, stencilResult.ys[i]]));
+  const fnEval = (xVal) => {
+    const cached = yByOffset.get(xVal);
+    if (cached !== undefined) return cached;
+    const res = evaluateReal(compiled, xVal);
+    if (!res.ok) throw new Error(res.error);
+    return res.value;
+  };
+
+  let value;
+  try {
+    value = def.evaluate(fnEval, x, h);
+  } catch (err) {
+    return {
+      ok: false,
+      samplePoints: stencilResult.samplePoints,
+      error: err instanceof Error ? err.message : 'Method evaluation failed.',
+    };
+  }
+
   if (!Number.isFinite(value)) {
     return {
       ok: false,

@@ -21,13 +21,17 @@
  *     { f(t), d2(t), d3(t) }   (d2 / d3 may be null when unavailable)
  */
 
+import { getMethod } from "./registry.js";
+
 export const EPS = Number.EPSILON; // 2.220446049250313e-16
 export const PLOT_FLOOR = 1e-17;
 
 const FIRST_ORDER = ["forward", "backward", "div1"];
 
-/** Theoretical convergence order of a method. */
+/** Theoretical convergence order of a method (reads from registry if registered). */
 export function expectedOrder(method) {
+  const def = getMethod(method);
+  if (def) return def.order;
   return FIRST_ORDER.includes(method) ? 1 : 2;
 }
 
@@ -59,6 +63,12 @@ export function truncationModel(method) {
 
 /** Interval [a, b] that contains every stencil point (and so every ξ). */
 export function stencilRange(method, x, h) {
+  const def = getMethod(method);
+  if (def && def.stencil.length > 0) {
+    const minOff = Math.min(...def.stencil, 0);
+    const maxOff = Math.max(...def.stencil, 0);
+    return [x + minOff * h, x + maxOff * h];
+  }
   switch (method) {
     case "backward":
       return [x - h, x];
@@ -331,8 +341,8 @@ export function analyzeSeries(series, method, x, provider, opts = {}) {
     );
   } else {
     const model = truncationModel(method);
-    const dFn = model.derivativeOrder === 2 ? provider.d2 : provider.d3;
-    if (typeof dFn !== "function") {
+    const dFn = model ? (model.derivativeOrder === 2 ? provider.d2 : provider.d3) : null;
+    if (model && typeof dFn !== "function") {
       warnings.push(
         `f^(${model.derivativeOrder}) is not available: truncation bound skipped.`,
       );
@@ -367,9 +377,10 @@ export function analyzeSeries(series, method, x, provider, opts = {}) {
       )
       .map((q) => q.h),
   );
+  const hasModel = truncationModel(method) !== null;
   const order = observedOrder(series, method, {
     hRef: hOptTheory.h,
-    accept: provider ? (p) => dominant.has(p.h) : null,
+    accept: provider && hasModel ? (p) => dominant.has(p.h) : null,
     ...opts,
   });
 

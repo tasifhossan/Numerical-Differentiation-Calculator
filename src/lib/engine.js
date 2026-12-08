@@ -16,6 +16,12 @@ import {
   summarizeMethodPerformance as numericalSummarizePerformance,
 } from './numerical/performance.js';
 import { evaluateReal, parseAndValidate } from './numerical/parser.js';
+import {
+  getMethod as registryGetMethod,
+  listMethods as registryListMethods,
+  registerMethod as registryRegisterMethod,
+  unregisterMethod as registryUnregisterMethod,
+} from './numerical/registry.js';
 
 /** @typedef {import('./contracts').MethodId} MethodId */
 /** @typedef {import('./contracts').DiffResult} DiffResult */
@@ -126,3 +132,20 @@ export function summarizeMethodPerformance(fn, x0, h, methods, options) {
 export function benchmarkMethods(examples, options) {
   return numericalBenchmarkMethods(examples, options);
 }
+
+/**
+ * Look up a registered method definition by id.
+ * @param {string} id
+ */
+export function getRegisteredMethod(id) {
+  return registryGetMethod(id);
+}
+
+/**
+ * List all registered numerical differentiation methods.
+ */
+export function listRegisteredMethods() {
+  return registryListMethods();
+}
+
+export { registryRegisterMethod as registerMethod, registryUnregisterMethod as unregisterMethod };

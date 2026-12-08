@@ -74,6 +74,7 @@ All five methods estimate the first derivative $f'(x_0)$:
 - **Pages:** **Calculator** (`/`), **Tutorial** (`/tutorial` — interactive walkthrough with live embedded plots for each method), and **Examples** (`/examples` — verified examples catalog, practical applications, and tabulated datasets).
 - **Theme:** Light/dark mode toggle in the header.
 - **Permalinks:** **Copy link** syncs `fn`, `x`, `h`, and `methods` to the URL query string.
+- **Config files & Extensibility:** Use **Export config** / **Import config** to save or load `calculator-config.json`. For the method registry, config schema, and `/api/differentiate` REST API, see [EXTENSIBILITY.md](./EXTENSIBILITY.md).
 
 ---
 

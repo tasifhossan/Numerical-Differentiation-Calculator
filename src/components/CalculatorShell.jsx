@@ -5,6 +5,7 @@ import InputPanel from './InputPanel';
 import FunctionPlot from './FunctionPlot';
 import ResultsTabs from './ResultsTabs';
 import PermalinkBar from './PermalinkBar';
+import ConfigBar from './ConfigBar';
 import { useCalcStore } from '@/store/useCalcStore';
 
 /**
@@ -74,7 +75,10 @@ export default function CalculatorShell() {
           </div>
         </div>
 
-        <PermalinkBar />
+        <div className="flex flex-wrap items-center gap-2">
+          <ConfigBar />
+          <PermalinkBar />
+        </div>
       </div>
 
       {/* Mobile (< md) collapsible drawer for InputPanel */}
