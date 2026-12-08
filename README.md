@@ -4,25 +4,28 @@ An interactive web application for visualizing, comparing, and analyzing numeric
 
 ---
 
-## Features (Mapped to Proposal Sections 3.1–3.10)
+## Features
 
-- **3.1 User Interface:** Live `math.js` expression input with KaTeX preview, interactive plot click-to-set $x_0$, log-scale step size $h$ slider ($10^{-8}$ to $1$, 100ms debounced), class-based light/dark themes, and responsive desktop/tablet/mobile layouts.
-- **3.2 Solution Methods:** Forward $O(h)$, Backward $O(h)$, Central $O(h^2)$, 1st Divided Difference (`div1`, $O(h)$), and 2nd Divided Difference (`div2`, $O(h^2)$ Newton quadratic derivative $P_2'(x_0)$).
-- **3.3 Visualization & 3.6 Controls:** 600-point Plotly curve with zoom/pan resampling, colorblind-safe Okabe-Ito overlays, exact tangent line, 3-point `div2` parabola, style selectors, and `requestAnimationFrame` convergence animation.
-- **3.4 Error Estimation & Convergence:** Log-log error vs. $h$ plot ($10^{-1}$ to $10^{-14}$), truncation + round-off decomposition, $O(h)$ / $O(h^2)$ reference lines, and theoretical/empirical optimal $h^*$ recommendations.
-- **3.5 Validation:** Whitelisted `math.js` AST parser, symbolic exact derivative comparison, singularity/domain checks, and 130+ automated unit and UI tests.
-- **3.7 Result Presentation:** Results table with precision control, **Best** method highlight, relative-error confidence badges, and a **Performance** tab with observed order fits and cross-example benchmarking.
-- **3.8 Export & Sharing:** PNG/SVG plot downloads, CSV/JSON exports, substituted **Copy LaTeX**, and URL permalinks.
-- **3.9 Documentation & Tutorial:** Interactive `/tutorial` walkthrough with conceptual stencil animations and common pitfalls, plus `/examples` with curated math examples, practical applications, and tabulated `(x, y)` datasets.
-- **3.10 Extensibility:** Method registry (`src/lib/numerical/registry.js`), `calculator-config.json` import/export (`src/lib/config.js`), and `/api/differentiate` REST endpoint.
+- **Interactive Expression Workspace:** Live `math.js` expression parsing with KaTeX formula preview, click-to-select $x_0$ on the plot, logarithmic step-size control ($10^{-8}$ to $1$, 100 ms debounced), light/dark themes, and responsive layouts across desktop, tablet, and mobile.
+- **Five Differentiation Methods:** Side-by-side computation for **Forward** $O(h)$, **Backward** $O(h)$, **Central** $O(h^2)$, **1st Divided Difference** (`div1`, $O(h)$), and **2nd Divided Difference** (`div2`, $O(h^2)$ Newton quadratic derivative $P_2'(x_0)$).
+- **Geometric Visualization & Animation:** 600-point Plotly curve with zoom/pan resampling, colorblind-safe Okabe-Ito overlays, exact tangent comparison, 3-point quadratic parabola for `div2`, collision-aware direct line labels, and a `requestAnimationFrame` convergence animation.
+- **Error & Convergence Analysis:** Log-log error vs. step-size plots ($10^{-1}$ to $10^{-14}$), truncation and round-off decomposition, $O(h)$ / $O(h^2)$ reference slopes, and analytical/empirical optimal step-size ($h^*$) recommendations.
+- **Validation & Safety:** Whitelisted `math.js` AST parser (no `eval`), symbolic exact derivative comparison, singularity and domain checks, and 136 automated unit and UI smoke tests.
+- **Results & Performance Benchmarking:** Ruled comparison table with precision selector, best-method highlighting, relative-error confidence badges, observed convergence-order estimation, and cross-example benchmarking.
+- **Export & Sharing:** PNG and SVG figure downloads, CSV and JSON data exports, substituted **Copy LaTeX** formulas, shareable URL permalinks, and versioned `calculator-config.json` import/export.
+- **Tutorial, Examples & Tabulated Data:** Guided `/tutorial` walkthrough with conceptual stencil animations and common pitfalls, plus `/examples` featuring verified math examples, worked physics/engineering applications, and non-uniform tabulated $(x, y)$ dataset differentiation.
+- **Extensibility & REST API:** Plugin method registry (`src/lib/numerical/registry.js`) and a rate-limited `/api/differentiate` endpoint for programmatic evaluation.
 
 ---
 
 ## Screenshots
 
-- `docs/screenshots/calculator-main.png` — Main calculator workspace with secant overlays and results table *(placeholder)*
-- `docs/screenshots/error-convergence.png` — Log-log V-curve error analysis and decomposition *(placeholder)*
-- `docs/screenshots/tutorial-animation.png` — Interactive tutorial and conceptual stencil animation *(placeholder)*
+- [docs/screenshots/calculator-main.png](docs/screenshots/calculator-main.png) — Main calculator workspace with secant overlays and results table
+- [docs/screenshots/error-convergence.png](docs/screenshots/error-convergence.png) — Log-log V-curve error analysis and decomposition
+- [docs/screenshots/performance-tab.png](docs/screenshots/performance-tab.png) — Performance summary, bar chart, and cross-example benchmark
+- [docs/screenshots/tutorial-animation.png](docs/screenshots/tutorial-animation.png) — Interactive tutorial and conceptual stencil animation
+- [docs/screenshots/examples-datasets.png](docs/screenshots/examples-datasets.png) — Examples catalog, practical applications, and tabulated datasets
+- [docs/screenshots/mobile-layout.png](docs/screenshots/mobile-layout.png) — Responsive 390px mobile view
 
 ---
 
